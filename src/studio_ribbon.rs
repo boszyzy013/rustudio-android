@@ -41,12 +41,28 @@ pub fn ribbon_button(ui: &mut egui::Ui, icon: &str, label: &str, active: bool, e
     let (r, resp) = ui.allocate_exact_size(Vec2::new(w, 50.0), sense);
     let p = ui.painter();
     let icon_r = Rect::from_center_size(r.center() - Vec2::new(0.0, 8.0), Vec2::splat(24.0));
+
+    // Smooth hover animation.
+    let ctx_rb = ui.ctx().clone();
+    let hov_id = resp.id.with("rb_hov");
+    let down_id = resp.id.with("rb_down");
+    let hov_target: f32 = if enabled && resp.hovered() { 1.0 } else { 0.0 };
+    let down_target: f32 = if enabled && resp.is_pointer_button_down_on() { 1.0 } else { 0.0 };
+    let dt_rb = ctx_rb.input(|i| i.stable_dt).clamp(0.0, 0.05);
+    let hov_cur: f32 = ctx_rb.data_mut(|d| *d.get_temp_mut_or_insert_with(hov_id, || 0.0f32));
+    let down_cur: f32 = ctx_rb.data_mut(|d| *d.get_temp_mut_or_insert_with(down_id, || 0.0f32));
+    let hov_v = hov_cur + (hov_target - hov_cur) * (1.0 - (-22.0 * dt_rb).exp());
+    let down_v = down_cur + (down_target - down_cur) * (1.0 - (-38.0 * dt_rb).exp());
+    ctx_rb.data_mut(|d| { d.insert_temp(hov_id, hov_v); d.insert_temp(down_id, down_v); });
+    if (hov_v - hov_target).abs() > 0.01 || (down_v - down_target).abs() > 0.01 { ctx_rb.request_repaint(); }
+
     if active {
-        // Active: glass highlight.
-        p.rect_filled(icon_r.expand(5.0), egui::CornerRadius::same(12), Color32::from_white_alpha(28));
-        p.rect_stroke(icon_r.expand(5.0), egui::CornerRadius::same(12), egui::Stroke::new(1.0, Color32::from_white_alpha(50)), egui::StrokeKind::Inside);
-    } else if enabled && resp.hovered() {
-        p.rect_filled(r, egui::CornerRadius::same(12), Color32::from_white_alpha(16));
+        // Active: glass highlight dengan border.
+        p.rect_filled(icon_r.expand(5.0), egui::CornerRadius::same(10), Color32::from_white_alpha(28));
+        p.rect_stroke(icon_r.expand(5.0), egui::CornerRadius::same(10), egui::Stroke::new(1.0, Color32::from_white_alpha(50)), egui::StrokeKind::Inside);
+    } else if hov_v > 0.01 {
+        let fill_a = (hov_v * 16.0 + down_v * 10.0) as u8;
+        p.rect_filled(r, egui::CornerRadius::same(theme::WIDGET_RADIUS), Color32::from_white_alpha(fill_a));
     }
     let col = if !enabled {
         theme::TEXT_DIM.gamma_multiply(0.8)
@@ -83,8 +99,18 @@ fn ribbon_icon_color(icon: &str) -> Color32 {
 fn top_icon(ui: &mut egui::Ui, icon: &str, color: Color32, enabled: bool) -> egui::Response {
     let sense = if enabled { Sense::click() } else { Sense::hover() };
     let (r, resp) = ui.allocate_exact_size(Vec2::new(28.0, 24.0), sense);
-    if enabled && resp.hovered() {
-        ui.painter().rect_filled(r, egui::CornerRadius::same(10), Color32::from_white_alpha(18));
+    // Smooth hover animation.
+    let ctx_ti = ui.ctx().clone();
+    let hov_id_ti = resp.id.with("ti_hov");
+    let hov_target_ti: f32 = if enabled && resp.hovered() { 1.0 } else { 0.0 };
+    let dt_ti = ctx_ti.input(|i| i.stable_dt).clamp(0.0, 0.05);
+    let hov_cur_ti: f32 = ctx_ti.data_mut(|d| *d.get_temp_mut_or_insert_with(hov_id_ti, || 0.0f32));
+    let hov_v_ti = hov_cur_ti + (hov_target_ti - hov_cur_ti) * (1.0 - (-24.0 * dt_ti).exp());
+    ctx_ti.data_mut(|d| d.insert_temp(hov_id_ti, hov_v_ti));
+    if (hov_v_ti - hov_target_ti).abs() > 0.01 { ctx_ti.request_repaint(); }
+
+    if hov_v_ti > 0.01 {
+        ui.painter().rect_filled(r, egui::CornerRadius::same(8), Color32::from_white_alpha((hov_v_ti * 20.0) as u8));
     }
     let col = if enabled { color } else { color.gamma_multiply(0.35) };
     rustudio_engine::ti::paint(ui.painter(), r.shrink2(Vec2::new(6.0, 4.0)), icon, col);
@@ -193,21 +219,39 @@ impl Editor {
             let tab_w = 80.0;
             let x0 = full.center().x - tab_w * 7.0 / 2.0;
             let y = ui.min_rect().min.y;
+            let ctx2 = ui.ctx().clone();
             for (i, t) in RibbonTab::ALL.into_iter().enumerate() {
                 let r = Rect::from_min_size(egui::pos2(x0 + i as f32 * tab_w, y), egui::vec2(tab_w - 4.0, 24.0));
                 let resp = ui.interact(r, egui::Id::new(("ribbon_tab", i)), Sense::click());
                 let active = self.ui.tab == t;
-                let bg = if active {
-                    theme::ACTIVE_TAB
-                } else if resp.hovered() {
-                    theme::HOVER_BG
-                } else {
-                    Color32::TRANSPARENT
+                // Smooth hover animation.
+                let hov_id = egui::Id::new(("ribbon_tab_hov", i));
+                let hov_target: f32 = if active { 0.0 } else if resp.hovered() { 1.0 } else { 0.0 };
+                let dt = ctx2.input(|inp| inp.stable_dt).clamp(0.0, 0.05);
+                let hov_cur: f32 = ctx2.data_mut(|d| *d.get_temp_mut_or_insert_with(hov_id, || 0.0f32));
+                let hov_next = hov_cur + (hov_target - hov_cur) * (1.0 - (-22.0 * dt).exp());
+                ctx2.data_mut(|d| d.insert_temp(hov_id, hov_next));
+                if (hov_next - hov_target).abs() > 0.01 { ctx2.request_repaint(); }
+
+                let p = ui.painter();
+                if active {
+                    // Active tab: highlight bawah + background ringan.
+                    p.rect_filled(r, egui::CornerRadius { nw: 6, ne: 6, sw: 0, se: 0 }, theme::ACTIVE_TAB);
+                    // Garis bawah biru penanda aktif.
+                    let line_y = r.max.y - 1.0;
+                    p.line_segment(
+                        [egui::pos2(r.min.x + 6.0, line_y), egui::pos2(r.max.x - 6.0, line_y)],
+                        egui::Stroke::new(2.0, theme::ACCENT),
+                    );
+                } else if hov_next > 0.01 {
+                    p.rect_filled(r, egui::CornerRadius::same(6), Color32::from_white_alpha((hov_next * 14.0) as u8));
+                }
+                let col = if active { theme::TEXT } else {
+                    let dim = theme::TEXT.gamma_multiply(0.68 + 0.32 * hov_next);
+                    dim
                 };
-                ui.painter().rect_filled(r, 4.0, bg);
-                let col = if active { theme::TEXT } else { theme::TEXT.gamma_multiply(0.75) };
                 let font = egui::FontId::proportional(13.0);
-                ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, t.label(), font, col);
+                p.text(r.center(), egui::Align2::CENTER_CENTER, t.label(), font, col);
                 self.ui_rects.insert(tab_rect_key(t), r);
                 if resp.clicked() {
                     self.ui.tab = t;
