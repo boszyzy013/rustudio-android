@@ -46,6 +46,12 @@ pub const IOS_BG: Color32 = Color32::from_rgb(10, 10, 14);
 pub const IOS_TEXT: Color32 = Color32::from_rgb(245, 245, 247);
 pub const IOS_TEXT_DIM: Color32 = Color32::from_rgb(142, 142, 147);
 pub const IOS_R: u8 = 14;
+/// Corner radius widget kecil (tombol, field) — matches src/theme.rs.
+pub const WIDGET_RADIUS: u8 = 8;
+/// Corner radius panel.
+pub const PANEL_RADIUS: u8 = 10;
+/// Corner radius popup / window.
+pub const WINDOW_RADIUS: u8 = 14;
 #[inline(always)] pub fn ios_glass()       -> Color32 { Color32::from_rgba_unmultiplied(34, 34, 42, 160) }
 #[inline(always)] pub fn ios_glass_hover() -> Color32 { Color32::from_rgba_unmultiplied(52, 52, 62, 180) }
 #[inline(always)] pub fn ios_border()      -> Color32 { Color32::from_white_alpha(32) }
