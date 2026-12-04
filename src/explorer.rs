@@ -453,14 +453,15 @@ impl Editor {
             })
         });
         if selected {
-            painter.rect_filled(rect, 0.0, theme::SELECT_BG);
+            painter.rect_filled(rect.shrink2(egui::Vec2::new(2.0, 1.0)), egui::CornerRadius::same(10), Color32::from_white_alpha(44));
+            painter.rect_stroke(rect.shrink2(egui::Vec2::new(2.0, 1.0)), egui::CornerRadius::same(10), egui::Stroke::new(1.0, Color32::from_white_alpha(70)), egui::StrokeKind::Inside);
         } else if resp.hovered() || drop.is_some() {
-            painter.rect_filled(rect, 0.0, theme::HOVER_BG);
+            painter.rect_filled(rect.shrink2(egui::Vec2::new(2.0, 1.0)), egui::CornerRadius::same(10), Color32::from_white_alpha(16));
         }
         let x0 = rect.min.x + 4.0 + depth as f32 * INDENT;
         match drop {
             Some(Drop::Into) => {
-                painter.rect_stroke(rect.shrink(1.0), 2.0, Stroke::new(1.5, theme::ACCENT), egui::StrokeKind::Inside);
+                painter.rect_stroke(rect.shrink2(egui::Vec2::new(2.0, 1.0)), egui::CornerRadius::same(10), Stroke::new(1.5, Color32::from_rgb(100, 180, 255)), egui::StrokeKind::Inside);
             }
             Some(d) => {
                 let y = if d == Drop::Above { rect.min.y + 1.0 } else { rect.max.y - 1.0 };
