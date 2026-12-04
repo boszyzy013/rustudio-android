@@ -636,15 +636,16 @@ impl Editor {
 
         egui::Panel::top("start_top")
             .exact_size(72.0)
-            .frame(egui::Frame::new().inner_margin(egui::Margin { left: 24, right: 24, top: 12, bottom: 14 }))
+            .frame(egui::Frame::new().fill(egui::Color32::TRANSPARENT).inner_margin(egui::Margin { left: 24, right: 24, top: 12, bottom: 14 }))
             .show(ui, |ui| self.start_top(ui, &mut todo));
         egui::Panel::left("start_nav")
             .exact_size(254.0)
             .resizable(false)
-            .frame(egui::Frame::new().inner_margin(egui::Margin { left: 16, right: 4, top: 4, bottom: 16 }))
+            .show_separator_line(false)
+            .frame(egui::Frame::new().fill(egui::Color32::TRANSPARENT).inner_margin(egui::Margin { left: 16, right: 4, top: 4, bottom: 16 }))
             .show(ui, |ui| self.start_nav(ui, &mut todo));
         egui::CentralPanel::default()
-            .frame(egui::Frame::new().inner_margin(egui::Margin { left: 20, right: 28, top: 4, bottom: 8 }))
+            .frame(egui::Frame::new().fill(egui::Color32::TRANSPARENT).inner_margin(egui::Margin { left: 20, right: 28, top: 4, bottom: 8 }))
             .show(ui, |ui| self.start_body(ui, &mut todo));
 
         for d in todo {
@@ -866,7 +867,7 @@ impl Editor {
     fn start_body(&mut self, ui: &mut egui::Ui, todo: &mut Vec<Do>) {
         // The open-by-ID row sits at the bottom, as in File > Open from Roblox.
         egui::Panel::bottom("start_url")
-            .frame(egui::Frame::new().inner_margin(egui::Margin { left: 0, right: 0, top: 10, bottom: 8 }))
+            .frame(egui::Frame::new().fill(egui::Color32::TRANSPARENT).inner_margin(egui::Margin { left: 0, right: 0, top: 10, bottom: 8 }))
             .show_separator_line(false)
             .show(ui, |ui| self.start_url_row(ui, todo));
 
