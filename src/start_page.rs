@@ -635,17 +635,19 @@ impl Editor {
         }
 
         egui::Panel::top("start_top")
-            .exact_size(72.0)
-            .frame(egui::Frame::new().fill(egui::Color32::TRANSPARENT).inner_margin(egui::Margin { left: 24, right: 24, top: 12, bottom: 14 }))
+            .exact_size(68.0)
+            // Sembunyikan separator line agar tidak ada garis --- di bawah top bar.
+            .show_separator_line(false)
+            .frame(egui::Frame::new().fill(egui::Color32::TRANSPARENT).inner_margin(egui::Margin { left: 24, right: 24, top: 14, bottom: 10 }))
             .show(ui, |ui| self.start_top(ui, &mut todo));
         egui::Panel::left("start_nav")
             .exact_size(254.0)
             .resizable(false)
             .show_separator_line(false)
-            .frame(egui::Frame::new().fill(egui::Color32::TRANSPARENT).inner_margin(egui::Margin { left: 16, right: 4, top: 4, bottom: 16 }))
+            .frame(egui::Frame::new().fill(egui::Color32::TRANSPARENT).inner_margin(egui::Margin { left: 16, right: 4, top: 8, bottom: 16 }))
             .show(ui, |ui| self.start_nav(ui, &mut todo));
         egui::CentralPanel::default()
-            .frame(egui::Frame::new().fill(egui::Color32::TRANSPARENT).inner_margin(egui::Margin { left: 20, right: 28, top: 4, bottom: 8 }))
+            .frame(egui::Frame::new().fill(egui::Color32::TRANSPARENT).inner_margin(egui::Margin { left: 20, right: 28, top: 8, bottom: 8 }))
             .show(ui, |ui| self.start_body(ui, &mut todo));
 
         for d in todo {
@@ -737,47 +739,56 @@ impl Editor {
     }
 
     fn start_top(&mut self, ui: &mut egui::Ui, todo: &mut Vec<Do>) {
+        let full_w = ui.available_width();
         ui.horizontal_centered(|ui| {
-            crate::icons::logo(ui, 30.0);
+            // Logo + nama app di kiri.
+            crate::icons::logo(ui, 28.0);
             ui.add_space(6.0);
-            ui.label(RichText::new("rustudio").size(19.0).strong().color(ios::TEXT));
+            ui.label(RichText::new("rustudio").size(18.0).strong().color(ios::TEXT));
+
+            // Search di tengah — alokasikan lebar tetap supaya tidak ngaco.
+            let account_w = 110.0;
+            let logo_w = 110.0;
+            let search_w = (full_w - logo_w - account_w - 24.0).clamp(160.0, 400.0);
+            let search_x_start = logo_w + (full_w - logo_w - account_w - search_w) / 2.0;
+
+            ui.add_space((search_x_start - ui.min_rect().max.x).max(0.0));
+            let (r, _) = ui.allocate_exact_size(Vec2::new(search_w, 38.0), Sense::hover());
+            ios::glass(ui.painter(), r, 19.0, 0.0);
+            // Ikon kaca pembesar.
+            ui.painter().text(
+                egui::pos2(r.min.x + 16.0, r.center().y),
+                Align2::LEFT_CENTER,
+                "🔍",
+                FontId::proportional(13.5),
+                ios::TEXT_DIM,
+            );
+            ui.put(
+                egui::Rect::from_min_max(
+                    egui::pos2(r.min.x + 30.0, r.min.y + 2.0),
+                    egui::pos2(r.max.x - 8.0, r.max.y - 2.0),
+                ),
+                egui::TextEdit::singleline(&mut self.start.search)
+                    .hint_text("Search")
+                    .frame(egui::Frame::NONE)
+                    .margin(egui::Margin::symmetric(4, 8))
+                    .desired_width(search_w - 44.0),
+            );
+
+            // Tombol akun di kanan.
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let label = if self.game.account.signed_in() {
                     self.game.account.status_short().trim_start_matches("Roblox: ").to_string()
                 } else {
                     "Sign in".to_string()
                 };
-                let w = ios::text_width(ui, &label, &egui::FontId::proportional(14.5)) + 44.0;
-                if ios::button(ui, &label, ios::Look::Glass, Vec2::new(w.max(88.0), 40.0), true)
+                let w = ios::text_width(ui, &label, &egui::FontId::proportional(14.0)) + 36.0;
+                if ios::button(ui, &label, ios::Look::Glass, Vec2::new(w.max(84.0), 36.0), true)
                     .on_hover_text("Roblox account")
                     .clicked()
                 {
                     todo.push(Do::Account);
                 }
-                ui.add_space(8.0);
-                // The search field: a glass capsule with a bare text box in it.
-                let avail = (ui.available_width() - 120.0).max(160.0).min(380.0);
-                let (r, _) = ui.allocate_exact_size(Vec2::new(avail, 40.0), Sense::hover());
-                ios::glass(ui.painter(), r, 20.0, 0.0);
-                // Icon 🔍
-                ui.painter().text(
-                    egui::pos2(r.min.x + 18.0, r.center().y),
-                    Align2::LEFT_CENTER,
-                    "🔍",
-                    FontId::proportional(14.0),
-                    ios::TEXT_DIM,
-                );
-                ui.put(
-                    egui::Rect::from_min_max(
-                        egui::pos2(r.min.x + 32.0, r.min.y),
-                        egui::pos2(r.max.x - 8.0, r.max.y),
-                    ),
-                    egui::TextEdit::singleline(&mut self.start.search)
-                        .hint_text("Search")
-                        .frame(egui::Frame::NONE)
-                        .margin(egui::Margin::symmetric(4, 10))
-                        .desired_width(r.width() - 44.0),
-                );
             });
         });
     }
@@ -884,18 +895,26 @@ impl Editor {
             .show(ui, |ui| self.start_url_row(ui, todo));
 
         let title_in = ios::appear(ui.ctx(), egui::Id::new("home_title"), 0.0);
-        ui.add_space((1.0 - title_in) * 8.0);
+        // Fade-in + geser naik dari bawah (iOS-style).
+        let title_offset = (1.0 - title_in) * 12.0;
+        ui.add_space(title_offset.max(0.0));
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Home").size(36.0).strong().color(ios::TEXT.gamma_multiply(title_in)));
+            ui.label(
+                RichText::new("Home")
+                    .size(34.0)
+                    .strong()
+                    .color(ios::TEXT.gamma_multiply(title_in.max(0.01))),
+            );
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ios::button(ui, "Refresh", ios::Look::Glass, Vec2::new(100.0, 38.0), !self.start.busy()).clicked() {
-                    todo.push(Do::Refresh);
-                }
+                // Spinner dan loading label.
                 if self.start.busy() || self.cloud.busy() {
-                    ui.spinner();
                     if self.cloud.busy() {
-                        ui.label(RichText::new("Opening…").color(theme::TEXT_DIM));
+                        ui.label(RichText::new("Opening…").small().color(theme::TEXT_DIM));
                     }
+                    ui.spinner();
+                }
+                if ios::button(ui, "Refresh", ios::Look::Glass, Vec2::new(96.0, 36.0), !self.start.busy()).clicked() {
+                    todo.push(Do::Refresh);
                 }
             });
         });
