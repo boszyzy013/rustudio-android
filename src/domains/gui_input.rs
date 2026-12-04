@@ -336,7 +336,7 @@ impl mlua::UserData for LObject {
     fn add_methods<M: mlua::UserDataMethods<Self>>(m: &mut M) {
         m.add_meta_method(mlua::MetaMethod::Index, |_, this, key: String| {
             if key == "ClassName" {
-                return Ok(Value::String(this.methods.raw_get::<mlua::String>("__class")?));
+                return Ok(Value::String(this.methods.raw_get::<mlua::LuaString>("__class")?));
             }
             let f: Value = this.methods.raw_get(key.as_str())?;
             if f.is_nil() || key.starts_with("__") {
