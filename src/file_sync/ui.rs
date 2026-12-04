@@ -297,10 +297,25 @@ impl Editor {
         let label = if waiting > 0 { format!("File Sync {waiting}") } else { "File Sync".into() };
         let galley = ui.painter().layout_no_wrap(label, FontId::proportional(13.0), theme::TEXT);
         let size = Vec2::new(galley.size().x + 26.0, 24.0);
+        // Tambah space sebelum tombol agar tidak menyatu dengan MCP.
+        ui.add_space(6.0);
         let (r, resp) = ui.allocate_exact_size(size, Sense::click());
-        let bg = if self.file_sync.popover { theme::ACTIVE_TAB } else if resp.hovered() { theme::HOVER_BG } else { Color32::TRANSPARENT };
-        ui.painter().rect_filled(r, 4.0, bg);
-        ui.painter().rect_stroke(r, 4.0, Stroke::new(1.0, theme::DIVIDER), egui::StrokeKind::Inside);
+        let hover_id = resp.id.with("hov_fs");
+        let ctx3 = ui.ctx().clone();
+        let hov_target: f32 = if resp.hovered() { 1.0 } else { 0.0 };
+        let dt3 = ctx3.input(|i| i.stable_dt).clamp(0.0, 0.05);
+        let hov_cur3: f32 = ctx3.data_mut(|d| *d.get_temp_mut_or_insert_with(hover_id, || 0.0f32));
+        let hov_next3 = hov_cur3 + (hov_target - hov_cur3) * (1.0 - (-24.0 * dt3).exp());
+        ctx3.data_mut(|d| d.insert_temp(hover_id, hov_next3));
+        if (hov_next3 - hov_target).abs() > 0.01 { ctx3.request_repaint(); }
+
+        let is_open = self.file_sync.popover;
+        let fill_a = if is_open { 55u8 } else { (hov_next3 * 18.0) as u8 };
+        let border_a = if is_open { 80u8 } else { (20.0 + hov_next3 * 30.0) as u8 };
+        // Glass background.
+        ui.painter().rect_filled(r, egui::CornerRadius::same(theme::WIDGET_RADIUS), Color32::from_rgba_unmultiplied(255, 255, 255, fill_a));
+        ui.painter().rect_filled(r, egui::CornerRadius::same(theme::WIDGET_RADIUS), Color32::from_rgba_unmultiplied(18, 18, 24, if is_open { 120 } else { 80 }));
+        ui.painter().rect_stroke(r, egui::CornerRadius::same(theme::WIDGET_RADIUS), Stroke::new(0.75, Color32::from_white_alpha(border_a)), egui::StrokeKind::Inside);
         ui.painter().circle_filled(egui::pos2(r.min.x + 10.0, r.center().y), 4.0, col);
         ui.painter().galley(egui::pos2(r.min.x + 18.0, r.center().y - galley.size().y / 2.0), galley, theme::TEXT);
         self.ui_rects.insert("filesync.button", r);
