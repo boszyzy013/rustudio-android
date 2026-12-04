@@ -114,6 +114,39 @@ pub fn style(ui: &mut Ui) {
     v.widgets.active.bg_stroke = Stroke::new(1.0, Color32::from_white_alpha(80));
 }
 
+/// Style ringan untuk panel editor: corner bulat, warna konsisten.
+/// Dipanggil per-panel, tidak mengganti style global.
+pub fn panel_style(ui: &mut egui::Context) {
+    let mut s = (*ui.style()).clone();
+    for w in [&mut s.visuals.widgets.noninteractive, &mut s.visuals.widgets.inactive,
+              &mut s.visuals.widgets.hovered, &mut s.visuals.widgets.active,
+              &mut s.visuals.widgets.open] {
+        w.corner_radius = radius(10.0);
+        w.bg_stroke = Stroke::new(0.0, Color32::TRANSPARENT);
+    }
+    s.visuals.window_corner_radius = radius(16.0);
+    s.visuals.menu_corner_radius = radius(14.0);
+    ui.set_style(s);
+}
+
+/// Context menu iOS-style: glass, bulat, tanpa border kotak.
+pub fn context_menu_style(ui: &mut egui::Ui) {
+    ui.spacing_mut().button_padding = Vec2::new(14.0, 10.0);
+    ui.spacing_mut().item_spacing = Vec2::new(0.0, 2.0);
+    let v = ui.visuals_mut();
+    v.window_fill = Color32::from_rgba_unmultiplied(28, 28, 32, 230);
+    v.window_corner_radius = radius(18.0);
+    v.window_shadow = egui::epaint::Shadow::NONE;
+    v.popup_shadow = egui::epaint::Shadow::NONE;
+    for w in [&mut v.widgets.noninteractive, &mut v.widgets.inactive,
+              &mut v.widgets.hovered, &mut v.widgets.active] {
+        w.corner_radius = radius(12.0);
+        w.bg_stroke = Stroke::new(0.0, Color32::TRANSPARENT);
+    }
+    v.widgets.hovered.bg_fill = Color32::from_white_alpha(28);
+    v.widgets.active.bg_fill = Color32::from_white_alpha(44);
+}
+
 /// A soft radial glow: stacked circles, each adding a little light.
 fn glow(p: &Painter, c: Pos2, r: f32, rings: u32, alpha: u8) {
     for i in 0..rings {
@@ -154,12 +187,15 @@ pub fn backdrop(ui: &Ui, rect: Rect) {
 }
 
 fn shadow(p: &Painter, r: Rect, rad: f32, strength: f32) {
-    for i in 0..5 {
+    // Shadow dibatasi supaya tidak bocor keluar panel / scroll area.
+    let clip = p.clip_rect();
+    let p2 = p.with_clip_rect(clip.expand(32.0));
+    for i in 0..4u8 {
         let k = i as f32;
-        p.rect_filled(
-            r.expand(1.0 + k * 3.0).translate(Vec2::new(0.0, 5.0 + strength * 3.0)),
-            radius(rad + 1.0 + k * 3.0),
-            Color32::from_black_alpha(9 + (strength * 3.0) as u8),
+        p2.rect_filled(
+            r.expand(k * 2.5).translate(Vec2::new(0.0, 3.0 + strength * 4.0 + k * 2.0)),
+            radius((rad + k as f32 * 2.0).min(255.0)),
+            Color32::from_black_alpha(7 + (strength * 10.0) as u8),
         );
     }
 }
