@@ -222,7 +222,7 @@ pub fn glass(p: &Painter, r: Rect, rad: f32, lift: f32) {
     // Noise/texture halus dengan beberapa lapisan transparan.
     // Layer 1: bagian atas lebih terang (glass sheen dari atas).
     let top_h = (r.height() * 0.45).max(4.0);
-    let top_rect = Rect::from_min_size(r.min, Vec2::new(r.width(), top_h));
+    let _top_rect = Rect::from_min_size(r.min, Vec2::new(r.width(), top_h));
     let top_cr = CornerRadius { nw: rad.round().min(255.0) as u8, ne: rad.round().min(255.0) as u8, sw: 0, se: 0 };
     // Gradient simulasi: beberapa lapisan makin gelap ke bawah.
     for i in 0..5u8 {
@@ -233,7 +233,7 @@ pub fn glass(p: &Painter, r: Rect, rad: f32, lift: f32) {
     }
 
     // Rim putih luar.
-    p.rect_stroke(r, radius(rad), Stroke::new(0.75, Color32::from_white_alpha((30 + (lift * 28.0) as u8))), StrokeKind::Inside);
+    p.rect_stroke(r, radius(rad), Stroke::new(0.75, Color32::from_white_alpha(30 + (lift * 28.0) as u8)), StrokeKind::Inside);
     // Rim hitam dalam (depth).
     p.rect_stroke(r.shrink(1.0), radius((rad - 1.0).max(0.0)), Stroke::new(0.5, Color32::from_black_alpha(30)), StrokeKind::Inside);
 
@@ -241,7 +241,7 @@ pub fn glass(p: &Painter, r: Rect, rad: f32, lift: f32) {
     let y = r.min.y + 0.75;
     p.line_segment(
         [Pos2::new(r.min.x + rad * 0.8, y), Pos2::new(r.max.x - rad * 0.8, y)],
-        Stroke::new(1.0, Color32::from_white_alpha((65 + (lift * 45.0) as u8))),
+        Stroke::new(1.0, Color32::from_white_alpha(65 + (lift * 45.0) as u8)),
     );
 }
 
