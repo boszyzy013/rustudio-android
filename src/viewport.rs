@@ -870,8 +870,7 @@ impl Editor {
             let toolbox_right = rect.min.x + 310.0;
             let cam_delta = crate::analog::editor_analog(ui, rect, toolbox_right, driving);
             if cam_delta != Vec2::ZERO {
-                // cam.pan(dx, dy) — src/camera.rs, no prefs arg.
-                self.game.cam.pan(-cam_delta.x, cam_delta.y);
+                self.game.cam.pan(-cam_delta.x, cam_delta.y, &crate::studio_settings::camera_prefs());
             }
         }
 
