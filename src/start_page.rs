@@ -756,15 +756,27 @@ impl Editor {
                 }
                 ui.add_space(8.0);
                 // The search field: a glass capsule with a bare text box in it.
-                let (r, _) = ui.allocate_exact_size(Vec2::new(290.0, 40.0), Sense::hover());
+                let avail = (ui.available_width() - 120.0).max(160.0).min(380.0);
+                let (r, _) = ui.allocate_exact_size(Vec2::new(avail, 40.0), Sense::hover());
                 ios::glass(ui.painter(), r, 20.0, 0.0);
+                // Icon 🔍
+                ui.painter().text(
+                    egui::pos2(r.min.x + 18.0, r.center().y),
+                    Align2::LEFT_CENTER,
+                    "🔍",
+                    FontId::proportional(14.0),
+                    ios::TEXT_DIM,
+                );
                 ui.put(
-                    r.shrink2(Vec2::new(6.0, 0.0)),
+                    egui::Rect::from_min_max(
+                        egui::pos2(r.min.x + 32.0, r.min.y),
+                        egui::pos2(r.max.x - 8.0, r.max.y),
+                    ),
                     egui::TextEdit::singleline(&mut self.start.search)
-                        .hint_text("🔍  Search")
+                        .hint_text("Search")
                         .frame(egui::Frame::NONE)
-                        .margin(egui::Margin::symmetric(12, 10))
-                        .desired_width(r.width() - 12.0),
+                        .margin(egui::Margin::symmetric(4, 10))
+                        .desired_width(r.width() - 44.0),
                 );
             });
         });
