@@ -28,6 +28,7 @@ use templates::{Kind, Source, TemplateInfo};
 
 mod builtin;
 mod group_cache;
+mod ios;
 pub mod template_prefs;
 #[cfg(test)]
 mod studio_diff;
@@ -615,6 +616,11 @@ impl Editor {
             self.start_load_all();
         }
         let mut todo: Vec<Do> = Vec::new();
+        // iOS look for this page only; the editor gets its own style back at the end.
+        let saved_style = ui.style().clone();
+        ios::style(ui);
+        let full = ui.max_rect();
+        ios::backdrop(ui, full);
         // Ctrl+N / Ctrl+O / Ctrl+Shift+O, as in Studio's start page.
         if !ctx.egui_wants_keyboard_input() {
             ctx.input_mut(|i| {
@@ -629,16 +635,16 @@ impl Editor {
         }
 
         egui::Panel::top("start_top")
-            .exact_size(48.0)
-            .frame(egui::Frame::new().fill(theme::MENU_BAR).inner_margin(egui::Margin::symmetric(16, 0)))
+            .exact_size(72.0)
+            .frame(egui::Frame::new().inner_margin(egui::Margin { left: 24, right: 24, top: 12, bottom: 14 }))
             .show(ui, |ui| self.start_top(ui, &mut todo));
         egui::Panel::left("start_nav")
-            .exact_size(220.0)
+            .exact_size(254.0)
             .resizable(false)
-            .frame(egui::Frame::new().fill(theme::PANEL_DARK).inner_margin(egui::Margin::symmetric(10, 14)))
+            .frame(egui::Frame::new().inner_margin(egui::Margin { left: 16, right: 4, top: 4, bottom: 16 }))
             .show(ui, |ui| self.start_nav(ui, &mut todo));
         egui::CentralPanel::default()
-            .frame(egui::Frame::new().fill(theme::BG).inner_margin(egui::Margin { left: 28, right: 20, top: 20, bottom: 12 }))
+            .frame(egui::Frame::new().inner_margin(egui::Margin { left: 20, right: 28, top: 4, bottom: 8 }))
             .show(ui, |ui| self.start_body(ui, &mut todo));
 
         for d in todo {
@@ -725,56 +731,64 @@ impl Editor {
         if self.start.busy() || self.cloud.busy() || self.game.account.busy() {
             ctx.request_repaint_after(std::time::Duration::from_millis(100));
         }
+        ui.set_style(saved_style);
         true
     }
 
     fn start_top(&mut self, ui: &mut egui::Ui, todo: &mut Vec<Do>) {
         ui.horizontal_centered(|ui| {
-            crate::icons::logo(ui, 26.0);
-            ui.add_space(4.0);
-            ui.label(RichText::new("rustudio").size(16.0).strong().color(theme::TEXT));
+            crate::icons::logo(ui, 30.0);
+            ui.add_space(6.0);
+            ui.label(RichText::new("rustudio").size(19.0).strong().color(ios::TEXT));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let label = if self.game.account.signed_in() {
                     self.game.account.status_short().trim_start_matches("Roblox: ").to_string()
                 } else {
                     "Sign in".to_string()
                 };
-                if ui
-                    .add(egui::Button::new(RichText::new(label).color(theme::TEXT)).fill(theme::PANEL_ALT))
+                let w = ios::text_width(ui, &label, &egui::FontId::proportional(14.5)) + 44.0;
+                if ios::button(ui, &label, ios::Look::Glass, Vec2::new(w.max(88.0), 40.0), true)
                     .on_hover_text("Roblox account")
                     .clicked()
                 {
                     todo.push(Do::Account);
                 }
                 ui.add_space(8.0);
-                ui.add(
+                // The search field: a glass capsule with a bare text box in it.
+                let (r, _) = ui.allocate_exact_size(Vec2::new(290.0, 40.0), Sense::hover());
+                ios::glass(ui.painter(), r, 20.0, 0.0);
+                ui.put(
+                    r.shrink2(Vec2::new(6.0, 0.0)),
                     egui::TextEdit::singleline(&mut self.start.search)
                         .hint_text("🔍  Search")
-                        .desired_width(240.0),
+                        .frame(egui::Frame::NONE)
+                        .margin(egui::Margin::symmetric(12, 10))
+                        .desired_width(r.width() - 12.0),
                 );
             });
         });
     }
 
+    /// The sidebar: one rounded pane of glass.
     fn start_nav(&mut self, ui: &mut egui::Ui, todo: &mut Vec<Do>) {
-        ui.spacing_mut().item_spacing.y = 2.0;
+        let full = ui.max_rect();
+        ios::glass(ui.painter(), full, 30.0, 0.0);
+        let inner = full.shrink(14.0);
+        ui.scope_builder(egui::UiBuilder::new().max_rect(inner), |ui| self.start_nav_inner(ui, todo));
+    }
+
+    fn start_nav_inner(&mut self, ui: &mut egui::Ui, todo: &mut Vec<Do>) {
+        ui.spacing_mut().item_spacing.y = 4.0;
         let w = ui.available_width();
-        let big = |ui: &mut egui::Ui, text: &str, fill: Color32| {
-            ui.add_sized(
-                [w, 34.0],
-                egui::Button::new(RichText::new(text).color(Color32::WHITE).strong())
-                    .fill(fill)
-                    .corner_radius(CornerRadius::same(4)),
-            )
-        };
-        if big(ui, "+  New Experience", theme::ACCENT).on_hover_text(format!("A new Baseplate place ({})", crate::studio_ui::shortcut_label("Ctrl+N"))).clicked() {
+        let big = |ui: &mut egui::Ui, text: &str, look: ios::Look| ios::button(ui, text, look, Vec2::new(w, 44.0), true);
+        if big(ui, "+  New Experience", ios::Look::Primary).on_hover_text(format!("A new Baseplate place ({})", crate::studio_ui::shortcut_label("Ctrl+N"))).clicked() {
             todo.push(Do::Template(self.start.default_template()));
         }
         ui.add_space(6.0);
-        if big(ui, "Open from File…", theme::PANEL_ALT).on_hover_text(crate::studio_ui::shortcut_label("Ctrl+O")).clicked() {
+        if big(ui, "Open from File…", ios::Look::Glass).on_hover_text(crate::studio_ui::shortcut_label("Ctrl+O")).clicked() {
             todo.push(Do::OpenFile(None));
         }
-        if big(ui, "Open Folder…", theme::PANEL_ALT)
+        if big(ui, "Open Folder…", ios::Look::Glass)
             .on_hover_text("A *.project.json folder (files are the truth)")
             .clicked()
         {
@@ -818,11 +832,9 @@ impl Editor {
                         ui.label(RichText::new("Groups").color(theme::TEXT));
                     });
                 }
-                let (r, resp) = ui.allocate_exact_size(Vec2::new(w, 28.0), Sense::click());
-                if resp.hovered() {
-                    ui.painter().rect_filled(r, CornerRadius::same(4), theme::HOVER_BG);
-                }
-                let mut x = r.min.x + if indent { 26.0 } else { 12.0 };
+                let (r, resp) = ui.allocate_exact_size(Vec2::new(w, 36.0), Sense::click());
+                ios::row_hover(ui, &resp, r, 16.0);
+                let mut x = r.min.x + if indent { 28.0 } else { 16.0 };
                 if let Some(id) = group_id(&key) {
                     let side = 18.0;
                     crate::group_icons::paint(ui, Rect::from_min_size(Pos2::new(x, r.center().y - side / 2.0), Vec2::splat(side)), id);
@@ -854,14 +866,16 @@ impl Editor {
     fn start_body(&mut self, ui: &mut egui::Ui, todo: &mut Vec<Do>) {
         // The open-by-ID row sits at the bottom, as in File > Open from Roblox.
         egui::Panel::bottom("start_url")
-            .frame(egui::Frame::new().inner_margin(egui::Margin { left: 0, right: 0, top: 8, bottom: 0 }))
-            .show_separator_line(true)
+            .frame(egui::Frame::new().inner_margin(egui::Margin { left: 0, right: 0, top: 10, bottom: 8 }))
+            .show_separator_line(false)
             .show(ui, |ui| self.start_url_row(ui, todo));
 
+        let title_in = ios::appear(ui.ctx(), egui::Id::new("home_title"), 0.0);
+        ui.add_space((1.0 - title_in) * 8.0);
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Home").size(22.0).strong().color(theme::TEXT));
+            ui.label(RichText::new("Home").size(36.0).strong().color(ios::TEXT.gamma_multiply(title_in)));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if ui.add_enabled(!self.start.busy(), egui::Button::new("Refresh")).clicked() {
+                if ios::button(ui, "Refresh", ios::Look::Glass, Vec2::new(100.0, 38.0), !self.start.busy()).clicked() {
                     todo.push(Do::Refresh);
                 }
                 if self.start.busy() || self.cloud.busy() {
@@ -883,15 +897,23 @@ impl Editor {
     }
 
     fn start_url_row(&mut self, ui: &mut egui::Ui, todo: &mut Vec<Do>) {
-        ui.horizontal(|ui| {
-            ui.label("Open by place ID or URL:");
-            let r = ui.add(
+        let w = ui.available_width();
+        let (r, _) = ui.allocate_exact_size(Vec2::new(w, 58.0), Sense::hover());
+        ios::glass(ui.painter(), r, 29.0, 0.0);
+        let inner = egui::UiBuilder::new()
+            .max_rect(r.shrink2(Vec2::new(24.0, 9.0)))
+            .layout(egui::Layout::left_to_right(egui::Align::Center));
+        ui.scope_builder(inner, |ui| {
+            ui.label(RichText::new("Open by place ID or URL:").color(theme::TEXT_DIM));
+            let room = (ui.available_width() - 112.0).clamp(120.0, 440.0);
+            let edit = ui.add(
                 egui::TextEdit::singleline(&mut self.start.url)
                     .hint_text("roblox.com/games/… or a place ID")
-                    .desired_width(320.0),
+                    .desired_width(room),
             );
-            let go = ui.add_enabled(!self.start.url.trim().is_empty(), egui::Button::new("Open")).clicked()
-                || (r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)));
+            let can = !self.start.url.trim().is_empty();
+            let go = ios::button(ui, "Open", ios::Look::Primary, Vec2::new(88.0, 38.0), can).clicked()
+                || (edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)));
             if go {
                 match parse_place_ref(&self.start.url) {
                     Ok(p) => todo.push(Do::Cloud(p.place_id, false)),
@@ -905,50 +927,37 @@ impl Editor {
     fn fold_header(&mut self, ui: &mut egui::Ui, key: &str, title: &str, count: Option<String>, todo: &mut Vec<Do>) -> bool {
         let open = !self.start.collapsed.contains(key);
         let w = ui.available_width();
-        let (r, resp) = ui.allocate_exact_size(Vec2::new(w, 30.0), Sense::click());
+        let (r, resp) = ui.allocate_exact_size(Vec2::new(w, 38.0), Sense::click());
         if self.start.jump.as_deref() == Some(key) {
             self.start.jump = None;
             ui.scroll_to_rect(r, Some(egui::Align::TOP));
         }
-        let p = ui.painter();
-        if resp.hovered() {
-            p.rect_filled(r, CornerRadius::same(4), theme::HOVER_BG);
-        }
-        // The fold arrow.
-        let c = Pos2::new(r.min.x + 10.0, r.center().y);
-        let tri = if open {
-            vec![c + Vec2::new(-5.0, -3.0), c + Vec2::new(5.0, -3.0), c + Vec2::new(0.0, 4.0)]
-        } else {
-            vec![c + Vec2::new(-3.0, -5.0), c + Vec2::new(4.0, 0.0), c + Vec2::new(-3.0, 5.0)]
-        };
-        p.add(egui::Shape::convex_polygon(tri, theme::TEXT_DIM, Stroke::NONE));
-        let mut x = r.min.x + 24.0;
+        ios::row_hover(ui, &resp, r, 18.0);
+        // The chevron turns as the section folds.
+        let turn = ios::smooth(ui.ctx(), resp.id.with("fold"), if open { 1.0 } else { 0.0 }, 16.0);
+        ios::chevron(ui.painter(), Pos2::new(r.min.x + 18.0, r.center().y), turn, theme::TEXT_DIM);
+        let mut x = r.min.x + 36.0;
         if let Some(id) = group_id(key) {
-            let side = 22.0;
+            let side = 24.0;
             crate::group_icons::paint(ui, Rect::from_min_size(Pos2::new(x, r.center().y - side / 2.0), Vec2::splat(side)), id);
-            x += side + 8.0;
+            x += side + 10.0;
         }
         let p = ui.painter();
-        let font = egui::FontId::proportional(16.0);
-        let tr = p.text(Pos2::new(x, r.center().y), egui::Align2::LEFT_CENTER, title, font, theme::TEXT);
+        let font = egui::FontId::proportional(18.0);
+        let tr = p.text(Pos2::new(x, r.center().y), egui::Align2::LEFT_CENTER, title, font, ios::TEXT);
         if let Some(n) = count {
             p.text(
-                Pos2::new(tr.max.x + 8.0, r.center().y + 1.0),
+                Pos2::new(tr.max.x + 10.0, r.center().y + 1.0),
                 egui::Align2::LEFT_CENTER,
                 n,
-                egui::FontId::proportional(12.5),
+                egui::FontId::proportional(13.0),
                 theme::TEXT_DIM,
             );
         }
-        // A thin rule to the right edge.
-        p.line_segment(
-            [Pos2::new(tr.max.x + 34.0, r.center().y), Pos2::new(r.max.x - 4.0, r.center().y)],
-            Stroke::new(1.0, theme::DIVIDER),
-        );
         if resp.clicked() {
             todo.push(Do::Toggle(key.to_string()));
         }
-        ui.add_space(6.0);
+        ui.add_space(8.0);
         open
     }
 
@@ -1114,7 +1123,7 @@ impl Editor {
 
         // Title; on the right, Reset once something was hidden or moved.
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Open a Template").size(16.0).strong().color(theme::TEXT));
+            ui.label(RichText::new("Open a Template").size(22.0).strong().color(theme::TEXT));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if (hidden_n > 0 || !self.start.tpl.order.is_empty())
                     && ui
@@ -1129,9 +1138,9 @@ impl Editor {
         ui.add_space(2.0);
         if ui.ctx().input(|i| !i.raw.hovered_files.is_empty()) {
             egui::Frame::new()
-                .fill(theme::SELECT_BG)
-                .stroke(Stroke::new(1.0, theme::SELECT))
-                .corner_radius(CornerRadius::same(6))
+                .fill(Color32::from_white_alpha(20))
+                .stroke(Stroke::new(1.0, ios::SILVER))
+                .corner_radius(ios::radius(20.0))
                 .inner_margin(egui::Margin::symmetric(12, 8))
                 .show(ui, |ui| {
                     ui.set_width(ui.available_width());
@@ -1143,15 +1152,21 @@ impl Editor {
                     .color(theme::TEXT_DIM),
             );
         }
-        ui.add_space(6.0);
+        ui.add_space(8.0);
         ui.horizontal(|ui| {
-            for (k, label) in [(None, "All"), (Some(Kind::Generic), Kind::Generic.label()), (Some(Kind::Gameplay), Kind::Gameplay.label()), (Some(Kind::Theme), Kind::Theme.label())] {
-                if ui.selectable_label(!mine && tab == k, label).clicked() {
-                    todo.push(Do::TemplateTab(k));
-                }
+            // The tabs are one segmented control whose thumb glides between cells.
+            let kinds = [None, Some(Kind::Generic), Some(Kind::Gameplay), Some(Kind::Theme)];
+            let mut labels: Vec<&str> = vec!["All", Kind::Generic.label(), Kind::Gameplay.label(), Kind::Theme.label()];
+            if has_custom {
+                labels.push("My Templates");
             }
-            if has_custom && ui.selectable_label(mine, "My Templates").clicked() {
-                todo.push(Do::TemplateMine);
+            let selected = if mine { 4 } else { kinds.iter().position(|k| *k == tab).unwrap_or(0) };
+            if let Some(i) = ios::segmented(ui, egui::Id::new("tpl_tabs"), &labels, selected) {
+                if i < kinds.len() {
+                    todo.push(Do::TemplateTab(kinds[i]));
+                } else {
+                    todo.push(Do::TemplateMine);
+                }
             }
             if let Some(name) = &self.start.opening {
                 ui.add_space(12.0);
@@ -1243,13 +1258,12 @@ impl Editor {
         let tr = Rect::from_min_size(r.min, Vec2::new(CARD_W, THUMB_H));
         if dragging {
             // The card's slot while it's carried, and the card at the pointer.
-            p.rect_filled(r, CornerRadius::same(6), theme::BG);
-            dashed_rect(&p, r.shrink(1.0), theme::SELECT);
+            p.rect_filled(r, ios::radius(24.0), Color32::from_black_alpha(90));
+            dashed_rect(&p, r.shrink(1.0), ios::SILVER);
             if let Some(at) = ui.ctx().pointer_interact_pos() {
                 let gp = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, egui::Id::new("tpl_ghost")));
                 let g = Rect::from_min_size(at + Vec2::new(10.0, 10.0), Vec2::new(150.0, 34.0));
-                gp.rect_filled(g, CornerRadius::same(6), theme::ACTIVE_TAB);
-                gp.rect_stroke(g, CornerRadius::same(6), Stroke::new(1.5, theme::SELECT), egui::StrokeKind::Inside);
+                ios::glass(&gp, g, 17.0, 0.8);
                 let font = egui::FontId::proportional(13.0);
                 let name = elide(&gp, e.name(), &font, 130.0);
                 gp.text(g.left_center() + Vec2::new(10.0, 0.0), egui::Align2::LEFT_CENTER, name, font, theme::TEXT);
@@ -1263,7 +1277,7 @@ impl Editor {
                 let x = if after { r.max.x + GAP / 2.0 } else { r.min.x - GAP / 2.0 };
                 ui.painter().with_clip_rect(r.expand(GAP)).line_segment(
                     [Pos2::new(x, r.min.y + 4.0), Pos2::new(x, r.max.y - 4.0)],
-                    Stroke::new(3.0, theme::SELECT),
+                    Stroke::new(3.0, ios::SILVER),
                 );
                 if let Some(d2) = resp.dnd_release_payload::<TplDrag>() {
                     todo.push(Do::TemplateMove(d2.0.clone(), key.clone(), after));
@@ -1272,13 +1286,13 @@ impl Editor {
             }
         }
         // The overlay buttons (top right of the thumbnail).
-        let mut bx = tr.max.x - 30.0;
+        let mut bx = tr.max.x - 42.0;
         let mut menu_btn: Option<egui::Response> = None;
         if hov {
-            let eye = Rect::from_min_size(Pos2::new(bx, tr.min.y + 6.0), Vec2::splat(24.0));
+            let eye = Rect::from_min_size(Pos2::new(bx, tr.min.y + 14.0), Vec2::splat(24.0));
             let er = ui.interact(eye, ui.id().with(("tpl_eye", &key)), Sense::click());
             round_button_bg(ui.painter(), eye, er.hovered());
-            paint_eye(ui.painter(), eye.center(), !er.hovered(), if er.hovered() { Color32::WHITE } else { theme::TEXT });
+            paint_eye(ui.painter(), eye.center(), !er.hovered(), if er.hovered() { ios::INK } else { theme::TEXT });
             if er.on_hover_text("Hide this template (Reset brings it back)").clicked() {
                 todo.push(Do::TemplateHide(key.clone(), true));
             }
@@ -1287,7 +1301,7 @@ impl Editor {
         let more_id = ui.id().with(("tpl_more", &key));
         let menu_open = egui::Popup::is_id_open(ui.ctx(), more_id.with("popup"));
         if matches!(e, Entry::Custom(_)) && (hov || menu_open) {
-            let dots = Rect::from_min_size(Pos2::new(bx, tr.min.y + 6.0), Vec2::splat(24.0));
+            let dots = Rect::from_min_size(Pos2::new(bx, tr.min.y + 14.0), Vec2::splat(24.0));
             let mr = ui.interact(dots, more_id, Sense::click());
             round_button_bg(ui.painter(), dots, mr.hovered());
             for dx in [-5.0, 0.0, 5.0] {
@@ -1622,14 +1636,8 @@ fn ago(now: u64, then: u64) -> String {
 /// Lays `n` cards out in rows that fill the width.
 /// Cards per row at the current width.
 fn pill_button(ui: &mut egui::Ui, label: &str, enabled: bool) -> bool {
-    let b = egui::Button::new(RichText::new(label).color(theme::TEXT))
-        .fill(theme::PANEL_DARK)
-        .corner_radius(CornerRadius::same(4));
-    ui.scope(|ui| {
-        ui.spacing_mut().button_padding = Vec2::new(14.0, 6.0);
-        ui.add_enabled(enabled, b).clicked()
-    })
-    .inner
+    let w = ios::text_width(ui, label, &egui::FontId::proportional(14.5)) + 48.0;
+    ios::button(ui, label, ios::Look::Glass, Vec2::new(w, 40.0), enabled).clicked()
 }
 
 fn per_row(ui: &egui::Ui) -> usize {
@@ -1662,21 +1670,26 @@ fn card(ui: &mut egui::Ui, title: &str, sub: &str, thumb: impl FnOnce(&egui::Pai
 }
 
 fn paint_card(ui: &egui::Ui, r: Rect, hov: bool, title: &str, sub: &str, thumb: impl FnOnce(&egui::Painter, Rect)) {
-    let p = ui.painter().with_clip_rect(r);
-    p.rect_filled(r, CornerRadius::same(6), if hov { theme::ACTIVE_TAB } else { theme::PANEL_DARK });
-    let tr = Rect::from_min_size(r.min, Vec2::new(CARD_W, THUMB_H));
+    let ctx = ui.ctx();
+    let id = egui::Id::new(("ios_card", title, sub));
+    // Hover lifts the card; first sight fades it in and rises (staggered by column).
+    let h = ios::smooth(ctx, id.with("hov"), if hov { 1.0 } else { 0.0 }, 16.0);
+    let col = (r.min.x / (CARD_W + GAP)).floor().max(0.0);
+    let a = ios::appear(ctx, id.with("in"), col * 0.06);
+    let rr = r.expand(5.0 * h).translate(Vec2::new(0.0, (1.0 - a) * 18.0));
+    let mut p = ui.painter().with_clip_rect(r.expand(GAP + 6.0));
+    p.multiply_opacity(a);
+    ios::glass(&p, rr, 24.0, h);
+    let tr = Rect::from_min_size(rr.min + Vec2::new(8.0, 8.0), Vec2::new(rr.width() - 16.0, THUMB_H - 8.0));
     thumb(&p.with_clip_rect(tr), tr);
+    let font = egui::FontId::proportional(14.5);
+    let title = elide(&p, title, &font, CARD_W - 32.0);
+    p.text(Pos2::new(rr.min.x + 16.0, rr.min.y + THUMB_H + 17.0), egui::Align2::LEFT_CENTER, title, font, ios::TEXT);
+    let small = egui::FontId::proportional(12.0);
+    let sub = elide(&p, sub, &small, CARD_W - 32.0);
+    p.text(Pos2::new(rr.min.x + 16.0, rr.min.y + THUMB_H + 36.0), egui::Align2::LEFT_CENTER, sub, small, theme::TEXT_DIM);
     if hov {
-        p.rect_stroke(r, CornerRadius::same(6), Stroke::new(1.5, theme::SELECT), egui::StrokeKind::Inside);
-    }
-    let font = egui::FontId::proportional(13.5);
-    let title = elide(&p, title, &font, CARD_W - 20.0);
-    p.text(Pos2::new(r.min.x + 10.0, tr.max.y + 16.0), egui::Align2::LEFT_CENTER, title, font, theme::TEXT);
-    let small = egui::FontId::proportional(11.5);
-    let sub = elide(&p, sub, &small, CARD_W - 20.0);
-    p.text(Pos2::new(r.min.x + 10.0, tr.max.y + 35.0), egui::Align2::LEFT_CENTER, sub, small, theme::TEXT_DIM);
-    if hov {
-        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+        ctx.set_cursor_icon(egui::CursorIcon::PointingHand);
     }
 }
 
@@ -1686,41 +1699,37 @@ struct TplDrag(String);
 /// The dashed "Add template" card at the end of the list in Edit mode.
 fn add_card(ui: &mut egui::Ui) -> egui::Response {
     let (r, resp) = ui.allocate_exact_size(Vec2::new(CARD_W, CARD_H), Sense::click());
-    let p = ui.painter().with_clip_rect(r.expand(2.0));
-    let hov = resp.hovered();
-    if hov {
-        p.rect_filled(r, CornerRadius::same(6), theme::PANEL_DARK);
+    let h = ios::smooth(ui.ctx(), resp.id.with("hov"), if resp.hovered() { 1.0 } else { 0.0 }, 16.0);
+    let rr = r.expand(5.0 * h);
+    let p = ui.painter().with_clip_rect(r.expand(GAP + 6.0));
+    if resp.hovered() {
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
     }
-    dashed_rect(&p, r.shrink(1.0), if hov { theme::SELECT } else { theme::DIVIDER });
-    let c = Pos2::new(r.center().x, r.min.y + THUMB_H / 2.0 + 4.0);
-    p.circle_filled(c, 22.0, if hov { theme::ACCENT } else { theme::PANEL_ALT });
-    let col = if hov { Color32::WHITE } else { theme::TEXT };
-    p.line_segment([c - Vec2::new(8.0, 0.0), c + Vec2::new(8.0, 0.0)], Stroke::new(2.0, col));
-    p.line_segment([c - Vec2::new(0.0, 8.0), c + Vec2::new(0.0, 8.0)], Stroke::new(2.0, col));
-    let tr = Rect::from_min_size(r.min, Vec2::new(CARD_W, THUMB_H));
-    p.text(Pos2::new(r.min.x + 10.0, tr.max.y + 16.0), egui::Align2::LEFT_CENTER, "Add template", egui::FontId::proportional(13.5), theme::TEXT);
+    ios::glass(&p, rr, 24.0, h);
+    let c = Pos2::new(rr.center().x, rr.min.y + THUMB_H / 2.0 + 4.0);
+    p.circle_filled(c, 24.0, ios::mix(Color32::from_rgb(52, 52, 58), ios::SILVER, h));
+    let col = ios::mix(ios::TEXT, ios::INK, h);
+    p.line_segment([c - Vec2::new(9.0, 0.0), c + Vec2::new(9.0, 0.0)], Stroke::new(2.2, col));
+    p.line_segment([c - Vec2::new(0.0, 9.0), c + Vec2::new(0.0, 9.0)], Stroke::new(2.2, col));
+    p.text(Pos2::new(rr.min.x + 16.0, rr.min.y + THUMB_H + 17.0), egui::Align2::LEFT_CENTER, "Add template", egui::FontId::proportional(14.5), ios::TEXT);
     p.text(
-        Pos2::new(r.min.x + 10.0, tr.max.y + 35.0),
+        Pos2::new(rr.min.x + 16.0, rr.min.y + THUMB_H + 36.0),
         egui::Align2::LEFT_CENTER,
         "From a place file…",
-        egui::FontId::proportional(11.5),
+        egui::FontId::proportional(12.0),
         theme::TEXT_DIM,
     );
     resp
 }
 
 fn dashed_rect(p: &egui::Painter, r: Rect, col: Color32) {
-    let s = Stroke::new(1.5, col);
-    let corners = [r.left_top(), r.right_top(), r.right_bottom(), r.left_bottom(), r.left_top()];
-    for w in corners.windows(2) {
-        p.extend(egui::Shape::dashed_line(&[w[0], w[1]], s, 6.0, 4.0));
-    }
+    // Rounded now: a soft outline instead of a dashed box.
+    p.rect_stroke(r, ios::radius(24.0), Stroke::new(1.5, col), egui::StrokeKind::Inside);
 }
 
 /// The dark round backing of a button drawn over a thumbnail.
 fn round_button_bg(p: &egui::Painter, r: Rect, hov: bool) {
-    p.circle_filled(r.center(), r.width() / 2.0, if hov { theme::ACCENT } else { Color32::from_black_alpha(170) });
+    p.circle_filled(r.center(), r.width() / 2.0, if hov { ios::SILVER } else { Color32::from_black_alpha(150) });
 }
 
 /// An eye (open), or one struck through (hidden).
@@ -1750,10 +1759,10 @@ fn paint_eye(p: &egui::Painter, c: Pos2, open: bool, col: Color32) {
 fn custom_thumb(p: &egui::Painter, r: Rect, tex: Option<egui::TextureId>, full: bool, name: &str) {
     let uv = Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0));
     if let (Some(t), true) = (tex, full) {
-        p.add(egui::epaint::RectShape::filled(r, CornerRadius { nw: 6, ne: 6, sw: 0, se: 0 }, Color32::WHITE).with_texture(t, uv));
+        p.add(egui::epaint::RectShape::filled(r, ios::radius(16.0), Color32::WHITE).with_texture(t, uv));
         return;
     }
-    p.rect_filled(r, CornerRadius { nw: 6, ne: 6, sw: 0, se: 0 }, theme::PANEL_ALT);
+    p.rect_filled(r, ios::radius(16.0), Color32::from_black_alpha(90));
     let side = r.height() - 16.0;
     let ir = Rect::from_center_size(r.center(), Vec2::splat(side));
     if let Some(t) = tex {
@@ -1763,10 +1772,10 @@ fn custom_thumb(p: &egui::Painter, r: Rect, tex: Option<egui::TextureId>, full: 
     let h = name.bytes().fold(7u32, |a, b| a.wrapping_mul(31).wrapping_add(b as u32));
     let hue = (h % 360) as f32 / 360.0;
     let base: Color32 = egui::ecolor::Hsva::new(hue, 0.55, 0.62, 1.0).into();
-    p.rect_filled(ir, CornerRadius::same(8), base);
+    p.rect_filled(ir, ios::radius(18.0), base);
     // A lighter top half reads as a soft gradient.
     let top = Rect::from_min_max(ir.min, Pos2::new(ir.max.x, ir.center().y));
-    p.rect_filled(top, CornerRadius { nw: 8, ne: 8, sw: 0, se: 0 }, Color32::from_white_alpha(22));
+    p.rect_filled(top, CornerRadius { nw: 18, ne: 18, sw: 0, se: 0 }, Color32::from_white_alpha(22));
     let initials: String = name
         .split_whitespace()
         .filter_map(|w| w.chars().next())
@@ -1796,7 +1805,7 @@ fn group_id(key: &str) -> Option<u64> {
 /// The experience's icon, centred on a blurred-looking fill; a letter tile
 /// until it loads.
 fn icon_thumb(p: &egui::Painter, r: Rect, icon: Option<egui::TextureId>, name: &str) {
-    p.rect_filled(r, CornerRadius { nw: 6, ne: 6, sw: 0, se: 0 }, theme::PANEL_ALT);
+    p.rect_filled(r, ios::radius(16.0), Color32::from_black_alpha(90));
     let side = r.height() - 16.0;
     let ir = Rect::from_center_size(r.center(), Vec2::splat(side));
     match icon {
@@ -1806,7 +1815,7 @@ fn icon_thumb(p: &egui::Painter, r: Rect, icon: Option<egui::TextureId>, name: &
         None => {
             let h = name.bytes().fold(7u32, |a, b| a.wrapping_mul(31).wrapping_add(b as u32));
             let c = Color32::from_rgb(60 + (h % 90) as u8, 70 + ((h >> 8) % 80) as u8, 110 + ((h >> 16) % 100) as u8);
-            p.rect_filled(ir, CornerRadius::same(6), c);
+            p.rect_filled(ir, ios::radius(18.0), c);
             let letter: String = name.chars().next().map(|c| c.to_uppercase().collect()).unwrap_or_default();
             p.text(ir.center(), egui::Align2::CENTER_CENTER, letter, egui::FontId::proportional(36.0), Color32::WHITE);
         }
