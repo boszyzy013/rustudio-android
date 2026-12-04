@@ -28,7 +28,7 @@ use templates::{Kind, Source, TemplateInfo};
 
 mod builtin;
 mod group_cache;
-mod ios;
+pub mod ios;
 pub mod template_prefs;
 #[cfg(test)]
 mod studio_diff;
