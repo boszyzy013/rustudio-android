@@ -866,14 +866,12 @@ impl Editor {
         let is_touch = ctx.input(|i| i.has_touch_screen());
         if is_touch && !driving {
             // Kira-kira x kanan toolbox dari zone UI; fallback ke tepi kiri viewport.
-            let toolbox_right = self.game.fingers.zones.ui
-                .iter()
-                .map(|r| r.max.x)
-                .fold(rect.min.x + 10.0, f32::max);
+            // Lebar toolbox panel ~300pt; stick di x = 300 + margin dari kiri viewport.
+            let toolbox_right = rect.min.x + 310.0;
             let cam_delta = crate::analog::editor_analog(ui, rect, toolbox_right, driving);
             if cam_delta != Vec2::ZERO {
-                let prefs = crate::studio_settings::camera_prefs();
-                self.game.cam.pan(-cam_delta.x, cam_delta.y, &prefs);
+                // cam.pan(dx, dy) — src/camera.rs, no prefs arg.
+                self.game.cam.pan(-cam_delta.x, cam_delta.y);
             }
         }
 
