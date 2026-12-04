@@ -40,28 +40,39 @@ pub const DEVICE_CHIP_BG: Color32 = Color32::from_rgb(44, 46, 52);
 pub const WARN: Color32 = Color32::from_rgb(240, 200, 90);
 pub const ERROR: Color32 = Color32::from_rgb(240, 96, 86);
 
+/// iOS liquid-glass palette used globally.
+pub const IOS_BG: Color32 = Color32::from_rgb(10, 10, 14);
+pub const IOS_GLASS: Color32 = Color32::from_rgba_unmultiplied(34, 34, 42, 160);
+pub const IOS_GLASS_HOVER: Color32 = Color32::from_rgba_unmultiplied(52, 52, 62, 180);
+pub const IOS_BORDER: Color32 = Color32::from_white_alpha(32);
+pub const IOS_TEXT: Color32 = Color32::from_rgb(245, 245, 247);
+pub const IOS_TEXT_DIM: Color32 = Color32::from_rgb(142, 142, 147);
+pub const IOS_R: u8 = 14;
+
 pub fn apply(ctx: &egui::Context) {
-    // eframe can report the system theme after app creation. Select our
-    // dark style before customizing it so later frames keep using it.
     ctx.set_theme(egui::Theme::Dark);
     let mut style = (*ctx.global_style()).clone();
     let v = &mut style.visuals;
     *v = egui::Visuals::dark();
-    v.panel_fill = PANEL;
-    v.window_fill = PANEL;
-    v.extreme_bg_color = PANEL_DARK;
-    v.faint_bg_color = Color32::from_rgb(30, 31, 37);
-    v.override_text_color = Some(TEXT);
-    v.selection.bg_fill = SELECT_BG;
-    v.selection.stroke = Stroke::new(1.0, SELECT);
-    v.hyperlink_color = ACCENT;
-    v.window_corner_radius = CornerRadius::same(3);
-    v.menu_corner_radius = CornerRadius::same(3);
-    v.widgets.noninteractive.bg_stroke = Stroke::new(1.0, DIVIDER);
-    v.widgets.inactive.weak_bg_fill = PANEL_ALT;
-    v.widgets.inactive.bg_fill = PANEL_ALT;
-    v.widgets.hovered.weak_bg_fill = HOVER_BG;
-    v.widgets.active.weak_bg_fill = SELECT_BG;
+
+    // --- Liquid Glass global palette ---
+    // All surfaces: near-black, no hard white panel_fill.
+    v.panel_fill        = IOS_BG;
+    v.window_fill       = IOS_GLASS;
+    v.extreme_bg_color  = Color32::from_rgba_unmultiplied(0, 0, 0, 180);
+    v.faint_bg_color    = Color32::from_rgb(18, 18, 22);
+    v.override_text_color = Some(IOS_TEXT);
+    v.selection.bg_fill = Color32::from_white_alpha(55);
+    v.selection.stroke  = Stroke::new(1.0, IOS_TEXT);
+    v.hyperlink_color   = ACCENT;
+
+    // All windows/menus: rounded, glass.
+    v.window_corner_radius = CornerRadius::same(IOS_R);
+    v.menu_corner_radius   = CornerRadius::same(IOS_R);
+    v.window_shadow        = egui::epaint::Shadow::NONE;
+    v.popup_shadow         = egui::epaint::Shadow::NONE;
+
+    // All widget corners: 10 pt (no more square edges anywhere).
     for w in [
         &mut v.widgets.noninteractive,
         &mut v.widgets.inactive,
@@ -69,40 +80,57 @@ pub fn apply(ctx: &egui::Context) {
         &mut v.widgets.active,
         &mut v.widgets.open,
     ] {
-        w.corner_radius = CornerRadius::same(2);
+        w.corner_radius  = CornerRadius::same(10);
+        w.bg_stroke      = Stroke::new(1.0, IOS_BORDER);
     }
-    style.spacing.item_spacing = egui::vec2(6.0, 4.0);
-    // Studio's menus and panels appear at once (no fades).
+    v.widgets.noninteractive.bg_fill   = IOS_GLASS;
+    v.widgets.noninteractive.weak_bg_fill = IOS_GLASS;
+    v.widgets.noninteractive.fg_stroke = Stroke::new(1.0, IOS_TEXT);
+    v.widgets.inactive.bg_fill         = IOS_GLASS;
+    v.widgets.inactive.weak_bg_fill    = IOS_GLASS;
+    v.widgets.hovered.bg_fill          = IOS_GLASS_HOVER;
+    v.widgets.hovered.weak_bg_fill     = IOS_GLASS_HOVER;
+    v.widgets.hovered.bg_stroke        = Stroke::new(1.0, Color32::from_white_alpha(60));
+    v.widgets.active.bg_fill           = Color32::from_white_alpha(44);
+    v.widgets.active.weak_bg_fill      = Color32::from_white_alpha(44);
+    v.widgets.active.bg_stroke         = Stroke::new(1.0, Color32::from_white_alpha(80));
+
+    // Scroll bars: thin floating iOS style.
+    style.spacing.scroll = egui::style::ScrollStyle::floating();
+    style.spacing.scroll.bar_width = 3.0;
+    style.spacing.item_spacing  = egui::vec2(6.0, 4.0);
+    style.spacing.button_padding = egui::vec2(10.0, 5.0);
+    // Keep instant transitions so the editor never looks frozen.
     style.animation_time = 0.0;
-    style.spacing.button_padding = egui::vec2(6.0, 2.0);
-    // Studio's scroll bars take their own strip beside the content (Qt);
-    // egui's default floats them over it, covering the right edge of rows
-    // (values, checkboxes, buttons) so they can't be clicked.
-    style.spacing.scroll = egui::style::ScrollStyle::solid();
     ctx.set_global_style(style);
 }
 
 pub fn dock_style(style: &egui::Style) -> egui_dock::Style {
     let mut s = egui_dock::Style::from_egui(style);
-    s.tab_bar.bg_fill = PANEL_DARK;
-    s.tab_bar.hline_color = DIVIDER;
-    s.tab_bar.height = 24.0;
-    // Studio's panels have a full-width title bar with the name centred.
+    // Tab bar: glass dark, no hard lines.
+    let glass  = Color32::from_rgba_unmultiplied(18, 18, 24, 200);
+    let glass2 = Color32::from_rgba_unmultiplied(30, 30, 38, 210);
+    let border = Color32::from_white_alpha(22);
+    s.tab_bar.bg_fill      = glass;
+    s.tab_bar.hline_color  = border;
+    s.tab_bar.height       = 28.0;
     s.tab_bar.fill_tab_bar = true;
-    s.tab.active.bg_fill = PANEL_DARK;
-    s.tab.active.text_color = TEXT;
-    s.tab.focused.bg_fill = PANEL_DARK;
-    s.tab.focused.text_color = TEXT;
-    s.tab.inactive.bg_fill = PANEL_DARK;
-    s.tab.inactive.text_color = TEXT_DIM;
-    s.tab.hovered.bg_fill = HOVER_BG;
-    s.tab.tab_body.bg_fill = PANEL;
+    // Active / focused tab: slightly lighter glass, no box.
+    s.tab.active.bg_fill    = glass2;
+    s.tab.active.text_color = Color32::from_rgb(245, 245, 247);
+    s.tab.focused.bg_fill   = glass2;
+    s.tab.focused.text_color = Color32::from_rgb(245, 245, 247);
+    s.tab.inactive.bg_fill  = glass;
+    s.tab.inactive.text_color = Color32::from_rgb(142, 142, 147);
+    s.tab.hovered.bg_fill   = Color32::from_rgba_unmultiplied(50, 50, 62, 220);
+    s.tab.tab_body.bg_fill  = Color32::from_rgba_unmultiplied(10, 10, 14, 255);
     s.tab.tab_body.inner_margin = egui::Margin::same(4);
-    s.separator.width = 2.0;
-    s.separator.color_idle = DIVIDER;
-    s.separator.color_hovered = ACCENT;
-    s.separator.color_dragged = SELECT;
-    s.overlay.selection_color = ACCENT.gamma_multiply(0.4);
+    // Separator: near-invisible, thin.
+    s.separator.width          = 1.0;
+    s.separator.color_idle     = border;
+    s.separator.color_hovered  = ACCENT;
+    s.separator.color_dragged  = SELECT;
+    s.overlay.selection_color  = ACCENT.gamma_multiply(0.3);
     s
 }
 
