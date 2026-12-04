@@ -41,13 +41,14 @@ pub const WARN: Color32 = Color32::from_rgb(240, 200, 90);
 pub const ERROR: Color32 = Color32::from_rgb(240, 96, 86);
 
 /// iOS liquid-glass palette used globally.
+/// Only from_rgb() is const in this egui version; RGBA helpers are inline fns.
 pub const IOS_BG: Color32 = Color32::from_rgb(10, 10, 14);
-pub const IOS_GLASS: Color32 = Color32::from_rgba_unmultiplied(34, 34, 42, 160);
-pub const IOS_GLASS_HOVER: Color32 = Color32::from_rgba_unmultiplied(52, 52, 62, 180);
-pub const IOS_BORDER: Color32 = Color32::from_white_alpha(32);
 pub const IOS_TEXT: Color32 = Color32::from_rgb(245, 245, 247);
 pub const IOS_TEXT_DIM: Color32 = Color32::from_rgb(142, 142, 147);
 pub const IOS_R: u8 = 14;
+#[inline(always)] pub fn ios_glass()       -> Color32 { Color32::from_rgba_unmultiplied(34, 34, 42, 160) }
+#[inline(always)] pub fn ios_glass_hover() -> Color32 { Color32::from_rgba_unmultiplied(52, 52, 62, 180) }
+#[inline(always)] pub fn ios_border()      -> Color32 { Color32::from_white_alpha(32) }
 
 pub fn apply(ctx: &egui::Context) {
     ctx.set_theme(egui::Theme::Dark);
@@ -58,7 +59,7 @@ pub fn apply(ctx: &egui::Context) {
     // --- Liquid Glass global palette ---
     // All surfaces: near-black, no hard white panel_fill.
     v.panel_fill        = IOS_BG;
-    v.window_fill       = IOS_GLASS;
+    v.window_fill       = ios_glass();
     v.extreme_bg_color  = Color32::from_rgba_unmultiplied(0, 0, 0, 180);
     v.faint_bg_color    = Color32::from_rgb(18, 18, 22);
     v.override_text_color = Some(IOS_TEXT);
@@ -69,8 +70,8 @@ pub fn apply(ctx: &egui::Context) {
     // All windows/menus: rounded, glass.
     v.window_corner_radius = CornerRadius::same(IOS_R);
     v.menu_corner_radius   = CornerRadius::same(IOS_R);
-    v.window_shadow        = egui::epaint::Shadow::NONE;
-    v.popup_shadow         = egui::epaint::Shadow::NONE;
+    v.window_shadow        = egui::Shadow::NONE;
+    v.popup_shadow         = egui::Shadow::NONE;
 
     // All widget corners: 10 pt (no more square edges anywhere).
     for w in [
@@ -81,15 +82,15 @@ pub fn apply(ctx: &egui::Context) {
         &mut v.widgets.open,
     ] {
         w.corner_radius  = CornerRadius::same(10);
-        w.bg_stroke      = Stroke::new(1.0, IOS_BORDER);
+        w.bg_stroke      = Stroke::new(1.0, ios_border());
     }
-    v.widgets.noninteractive.bg_fill   = IOS_GLASS;
-    v.widgets.noninteractive.weak_bg_fill = IOS_GLASS;
+    v.widgets.noninteractive.bg_fill   = ios_glass();
+    v.widgets.noninteractive.weak_bg_fill = ios_glass();
     v.widgets.noninteractive.fg_stroke = Stroke::new(1.0, IOS_TEXT);
-    v.widgets.inactive.bg_fill         = IOS_GLASS;
-    v.widgets.inactive.weak_bg_fill    = IOS_GLASS;
-    v.widgets.hovered.bg_fill          = IOS_GLASS_HOVER;
-    v.widgets.hovered.weak_bg_fill     = IOS_GLASS_HOVER;
+    v.widgets.inactive.bg_fill         = ios_glass();
+    v.widgets.inactive.weak_bg_fill    = ios_glass();
+    v.widgets.hovered.bg_fill          = ios_glass_hover();
+    v.widgets.hovered.weak_bg_fill     = ios_glass_hover();
     v.widgets.hovered.bg_stroke        = Stroke::new(1.0, Color32::from_white_alpha(60));
     v.widgets.active.bg_fill           = Color32::from_white_alpha(44);
     v.widgets.active.weak_bg_fill      = Color32::from_white_alpha(44);
