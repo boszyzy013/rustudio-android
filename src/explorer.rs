@@ -635,34 +635,44 @@ impl Editor {
         let script = matches!(class.as_str(), "Script" | "LocalScript" | "ModuleScript");
         let can_paste = self.clipboard.is_some();
         resp.context_menu(|ui| {
-            ui.set_min_width(200.0);
+            crate::start_page::ios::context_menu_style(ui);
+            ui.set_min_width(220.0);
             if !selected {
                 actions.push(RowAction::Click(r, false, false));
             }
-            let item = |ui: &mut egui::Ui, label: &str, enabled: bool| ui.add_enabled(enabled, egui::Button::new(label).frame(false)).clicked();
-            if item(ui, "Cut", true) {
+            let item = |ui: &mut egui::Ui, icon: &str, label: &str, enabled: bool| -> bool {
+                let r = ui.add_enabled(
+                    enabled,
+                    egui::Button::new(format!("{icon}  {label}"))
+                        .corner_radius(egui::CornerRadius::same(12))
+                        .min_size(egui::Vec2::new(200.0, 40.0))
+                        .frame(true),
+                );
+                r.clicked()
+            };
+            if item(ui, "✂", "Cut", true) {
                 actions.push(RowAction::Action("cut"));
                 ui.close();
             }
-            if item(ui, "Copy", true) {
+            if item(ui, "⎘", "Copy", true) {
                 actions.push(RowAction::Action("copy"));
                 ui.close();
             }
-            if can_paste && item(ui, "Paste Into", true) {
+            if can_paste && item(ui, "⎙", "Paste Into", true) {
                 actions.push(RowAction::Action("paste_into"));
                 ui.close();
             }
-            ui.add_enabled_ui(false, |ui| ui.menu_button("Copy As", |_| {}));
+            // Copy As: disabled
             ui.separator();
-            if item(ui, "Duplicate", true) {
+            if item(ui, "⿻", "Duplicate", true) {
                 actions.push(RowAction::Action("duplicate"));
                 ui.close();
             }
-            if item(ui, "Delete", true) {
+            if item(ui, "🗑", "Delete", true) {
                 actions.push(RowAction::Action("delete"));
                 ui.close();
             }
-            if item(ui, "Rename", true) {
+            if item(ui, "✏", "Rename", true) {
                 actions.push(RowAction::StartRename(r));
                 ui.close();
             }
@@ -672,63 +682,63 @@ impl Editor {
             } else {
                 "Group as Model"
             };
-            if item(ui, group_label, true) {
+            if item(ui, "⬡", group_label, true) {
                 actions.push(RowAction::Action("group"));
                 ui.close();
             }
-            if item(ui, "Group as Folder", true) {
+            if item(ui, "📁", "Group as Folder", true) {
                 actions.push(RowAction::GroupFolder);
                 ui.close();
             }
-            if matches!(class.as_str(), "Model" | "Folder") && item(ui, "Ungroup", true) {
+            if matches!(class.as_str(), "Model" | "Folder") && item(ui, "⬡", "Ungroup", true) {
                 actions.push(RowAction::Action("ungroup"));
                 ui.close();
             }
             ui.add_enabled_ui(false, |ui| ui.menu_button("Solid Modeling", |_| {}));
-            ui.menu_button("Insert", |ui| {
-                if item(ui, "Insert Part", true) {
+            ui.menu_button("➕  Insert", |ui| {
+                if item(ui, "🧊", "Insert Part", true) {
                     actions.push(RowAction::Insert("Part", r));
                     ui.close();
                 }
-                if item(ui, "Insert Object…", true) {
+                if item(ui, "📋", "Insert Object…", true) {
                     let at = ui.ctx().pointer_hover_pos().unwrap_or_default();
                     actions.push(RowAction::InsertDialog(r, at));
                     ui.close();
                 }
-                if item(ui, "Import Roblox Model", true) {
+                if item(ui, "📥", "Import Roblox Model", true) {
                     actions.push(RowAction::ImportModel(r));
                     ui.close();
                 }
             });
-            ui.menu_button("Hierarchy", |ui| {
-                if item(ui, "Select Children", true) {
+            ui.menu_button("🌐  Hierarchy", |ui| {
+                if item(ui, "👁", "Select Children", true) {
                     actions.push(RowAction::SelectChildren(r));
                     ui.close();
                 }
             });
             ui.separator();
-            if item(ui, "Zoom to", true) {
+            if item(ui, "🔍", "Zoom to", true) {
                 actions.push(RowAction::Action("focus"));
                 ui.close();
             }
-            item(ui, "Show Orientation Indicator", false);
+            item(ui, "⊕", "Show Orientation Indicator", false);
             ui.separator();
-            item(ui, "Convert to Package", false);
-            ui.menu_button("Save / Export", |ui| {
-                if item(ui, "Save to File…", true) {
+            item(ui, "📦", "Convert to Package", false);
+            ui.menu_button("💾  Save / Export", |ui| {
+                if item(ui, "💾", "Save to File…", true) {
                     actions.push(RowAction::SaveSelection);
                     ui.close();
                 }
             });
             if script {
                 ui.separator();
-                if item(ui, "Edit Source", true) {
+                if item(ui, "📝", "Edit Source", true) {
                     actions.push(RowAction::OpenScript(r));
                     ui.close();
                 }
             }
             ui.separator();
-            if item(ui, "Help", true) {
+            if item(ui, "❓", "Help", true) {
                 crate::browser::open_url(ui.ctx(), &format!("https://create.roblox.com/docs/reference/engine/classes/{class}"));
                 ui.close();
             }
