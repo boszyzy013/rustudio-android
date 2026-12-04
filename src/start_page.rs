@@ -16,7 +16,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::mpsc::{channel, Receiver, Sender};
 
-use egui::{Color32, CornerRadius, Pos2, Rect, RichText, Sense, Stroke, Vec2};
+use egui::{Align2, Color32, CornerRadius, FontId, Pos2, Rect, RichText, Sense, Stroke, Vec2};
 use rustudio_account::cloud::{fan_out, GroupInfo};
 use rustudio_account::{parse_place_ref, CloudApi, CreatorKind, Experience, ExperienceSource};
 
