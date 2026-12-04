@@ -66,12 +66,13 @@ pub fn smooth(ctx: &egui::Context, id: Id, target: f32, rate: f32) -> f32 {
     next
 }
 
-/// 0 → 1 over half a second, `delay` seconds after the thing was first
-/// drawn (a fade-and-rise-in; stagger neighbours with the delay).
+/// 0 → 1 over ~0.35s, `delay` seconds after the thing was first
+/// drawn (fade-and-rise-in; stagger neighbours with the delay).
+/// Pakai ease_out cubic untuk feel iOS yang natural.
 pub fn appear(ctx: &egui::Context, id: Id, delay: f32) -> f32 {
     let now = ctx.input(|i| i.time);
     let t0: f64 = ctx.data_mut(|d| *d.get_temp_mut_or_insert_with(id, || now));
-    let t = ((now - t0) as f32 - delay) / 0.5;
+    let t = ((now - t0) as f32 - delay) / 0.35; // Lebih cepat dari 0.5
     if t < 1.0 {
         ctx.request_repaint();
     }
@@ -114,7 +115,7 @@ pub fn style(ui: &mut Ui) {
     v.widgets.active.bg_stroke = Stroke::new(1.0, Color32::from_white_alpha(80));
 }
 
-/// Style ringan untuk panel editor: corner bulat, warna konsisten.
+/// Style ringan untuk panel editor: corner bulat, warna konsisten, animasi smooth.
 /// Dipanggil per-panel, tidak mengganti style global.
 pub fn panel_style(ctx: &mut egui::Context) {
     let theme = ctx.theme();
@@ -123,10 +124,12 @@ pub fn panel_style(ctx: &mut egui::Context) {
               &mut s.visuals.widgets.hovered, &mut s.visuals.widgets.active,
               &mut s.visuals.widgets.open] {
         w.corner_radius = radius(10.0);
-        w.bg_stroke = Stroke::new(0.0, Color32::TRANSPARENT);
+        w.bg_stroke = Stroke::new(0.5, Color32::from_white_alpha(16));
     }
     s.visuals.window_corner_radius = radius(16.0);
     s.visuals.menu_corner_radius = radius(14.0);
+    // Smooth animation untuk panel editor juga.
+    s.animation_time = 0.10;
     ctx.set_style_of(theme, s);
 }
 
@@ -188,39 +191,57 @@ pub fn backdrop(ui: &Ui, rect: Rect) {
 }
 
 fn shadow(p: &Painter, r: Rect, rad: f32, strength: f32) {
-    // Shadow dibatasi supaya tidak bocor keluar panel / scroll area.
+    // Shadow halus: hanya di bawah, tidak bocor keluar dan tidak bikin kotak tebal.
+    // Pakai opacity rendah per layer supaya natural.
     let clip = p.clip_rect();
-    let p2 = p.with_clip_rect(clip.expand(32.0));
-    for i in 0..4u8 {
+    let p2 = p.with_clip_rect(clip.expand(24.0));
+    for i in 0..5u8 {
         let k = i as f32;
+        let expand = k * 1.8;
+        let offset_y = 2.0 + strength * 3.0 + k * 1.5;
+        let alpha = 4u8 + (strength * 6.0) as u8;
         p2.rect_filled(
-            r.expand(k * 2.5).translate(Vec2::new(0.0, 3.0 + strength * 4.0 + k * 2.0)),
-            radius((rad + k as f32 * 2.0).min(255.0)),
-            Color32::from_black_alpha(7 + (strength * 10.0) as u8),
+            r.expand(expand).translate(Vec2::new(0.0, offset_y)),
+            radius((rad + expand).min(255.0)),
+            Color32::from_black_alpha(alpha),
         );
     }
 }
 
 /// A pane of dark glass. `lift` (0…1) brightens it, as when hovered.
+/// Liquid glass: sedikit transparan, abu-abu gelap, hitam masih terlihat.
 pub fn glass(p: &Painter, r: Rect, rad: f32, lift: f32) {
     let lift = lift.clamp(0.0, 1.0);
     shadow(p, r, rad, lift);
-    p.rect_filled(r, radius(rad), Color32::from_rgba_unmultiplied(34, 34, 40, 150));
-    p.rect_filled(r, radius(rad), Color32::from_white_alpha((10.0 + lift * 12.0) as u8));
-    // Sheen: light pooling at the top edge, fading downward.
-    let top_round = CornerRadius { nw: rad.round() as u8, ne: rad.round() as u8, sw: 0, se: 0 };
-    for i in 0..6 {
-        let f = 1.0 - i as f32 / 6.0;
-        let h = (r.height() * 0.55 * f).max(2.0);
-        p.rect_filled(Rect::from_min_size(r.min, Vec2::new(r.width(), h)), top_round, Color32::from_white_alpha(3));
+
+    // Base: abu-abu gelap dengan alpha cukup tinggi supaya warna hitam/abu masih terlihat.
+    p.rect_filled(r, radius(rad), Color32::from_rgba_unmultiplied(28, 28, 36, 175));
+    // Overlay putih tipis untuk efek glass (liquid glass lebih transparent dari biasa).
+    p.rect_filled(r, radius(rad), Color32::from_white_alpha((8 + (lift * 10.0) as u8)));
+
+    // Noise/texture halus dengan beberapa lapisan transparan.
+    // Layer 1: bagian atas lebih terang (glass sheen dari atas).
+    let top_h = (r.height() * 0.45).max(4.0);
+    let top_rect = Rect::from_min_size(r.min, Vec2::new(r.width(), top_h));
+    let top_cr = CornerRadius { nw: rad.round().min(255.0) as u8, ne: rad.round().min(255.0) as u8, sw: 0, se: 0 };
+    // Gradient simulasi: beberapa lapisan makin gelap ke bawah.
+    for i in 0..5u8 {
+        let frac = 1.0 - i as f32 / 5.0;
+        let h2 = (top_h * frac).max(1.0);
+        let r2 = Rect::from_min_size(r.min, Vec2::new(r.width(), h2));
+        p.rect_filled(r2, top_cr, Color32::from_white_alpha(3));
     }
-    p.rect_stroke(r, radius(rad), Stroke::new(1.0, Color32::from_white_alpha((34.0 + lift * 26.0) as u8)), StrokeKind::Inside);
-    p.rect_stroke(r.shrink(1.0), radius((rad - 1.0).max(0.0)), Stroke::new(1.0, Color32::from_black_alpha(40)), StrokeKind::Inside);
-    // The specular rim along the top.
-    let y = r.min.y + 0.5;
+
+    // Rim putih luar.
+    p.rect_stroke(r, radius(rad), Stroke::new(0.75, Color32::from_white_alpha((30 + (lift * 28.0) as u8))), StrokeKind::Inside);
+    // Rim hitam dalam (depth).
+    p.rect_stroke(r.shrink(1.0), radius((rad - 1.0).max(0.0)), Stroke::new(0.5, Color32::from_black_alpha(30)), StrokeKind::Inside);
+
+    // Specular highlight di tepi atas (liquid glass signature).
+    let y = r.min.y + 0.75;
     p.line_segment(
-        [Pos2::new(r.min.x + rad * 0.9, y), Pos2::new(r.max.x - rad * 0.9, y)],
-        Stroke::new(1.0, Color32::from_white_alpha((70.0 + lift * 40.0) as u8)),
+        [Pos2::new(r.min.x + rad * 0.8, y), Pos2::new(r.max.x - rad * 0.8, y)],
+        Stroke::new(1.0, Color32::from_white_alpha((65 + (lift * 45.0) as u8))),
     );
 }
 
@@ -240,9 +261,11 @@ pub fn button(ui: &mut Ui, text: &str, look: Look, size: Vec2, enabled: bool) ->
     let sense = if enabled { Sense::click() } else { Sense::hover() };
     let (r, resp) = ui.allocate_exact_size(size, sense);
     let ctx = ui.ctx().clone();
-    let hov = smooth(&ctx, resp.id.with("hov"), on(enabled && resp.hovered()), 18.0);
-    let down = smooth(&ctx, resp.id.with("down"), on(enabled && resp.is_pointer_button_down_on()), 32.0);
-    let s = 1.0 + 0.025 * hov - 0.06 * down;
+    // Hover lebih cepat (22), press sangat cepat (40).
+    let hov = smooth(&ctx, resp.id.with("hov"), on(enabled && resp.hovered()), 22.0);
+    let down = smooth(&ctx, resp.id.with("down"), on(enabled && resp.is_pointer_button_down_on()), 40.0);
+    // Scale: sedikit membesar saat hover, mengecil saat ditekan (iOS haptic feel).
+    let s = 1.0 + 0.022 * hov - 0.05 * down;
     let rr = Rect::from_center_size(r.center(), r.size() * s);
     let rad = rr.height() / 2.0;
     let mut p = ui.painter().with_clip_rect(r.expand(28.0));
@@ -330,11 +353,17 @@ pub fn segmented(ui: &mut Ui, id: Id, labels: &[&str], selected: usize) -> Optio
 /// The soft rounded highlight behind a list row under the pointer.
 pub fn row_hover(ui: &Ui, resp: &Response, r: Rect, rad: f32) {
     let ctx = ui.ctx();
-    let hov = smooth(ctx, resp.id.with("row"), on(resp.hovered()), 20.0);
-    let down = smooth(ctx, resp.id.with("row_down"), on(resp.is_pointer_button_down_on()), 32.0);
-    let a = hov * 20.0 + down * 14.0;
-    if a > 0.5 {
-        ui.painter().rect_filled(r, radius(rad), Color32::from_white_alpha(a as u8));
+    // Rate 24 → lebih responsif dari 20.
+    let hov = smooth(ctx, resp.id.with("row"), on(resp.hovered()), 24.0);
+    let down = smooth(ctx, resp.id.with("row_down"), on(resp.is_pointer_button_down_on()), 36.0);
+    // Hover: putih subtle. Down: sedikit lebih gelap (press feedback).
+    let hov_a = hov * 22.0;
+    let down_a = down * 18.0;
+    if hov_a > 0.5 {
+        ui.painter().rect_filled(r, radius(rad), Color32::from_white_alpha(hov_a as u8));
+    }
+    if down_a > 0.5 {
+        ui.painter().rect_filled(r, radius(rad), Color32::from_black_alpha(down_a as u8));
     }
     if resp.hovered() {
         ctx.set_cursor_icon(egui::CursorIcon::PointingHand);
