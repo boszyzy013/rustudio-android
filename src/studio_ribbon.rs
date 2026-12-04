@@ -14,10 +14,22 @@ pub(crate) const DRAGGER_MENU_ID: &str = "dragger_menu";
 pub(crate) const CONSTRAINT_MENU_ID: &str = "constraint_menu";
 
 fn divider(ui: &mut egui::Ui) {
-    ui.add_space(4.0);
-    let (r, _) = ui.allocate_exact_size(Vec2::new(1.0, 46.0), Sense::hover());
-    ui.painter().rect_filled(r, 0.0, theme::DIVIDER);
-    ui.add_space(4.0);
+    ui.add_space(6.0);
+    let (r, _) = ui.allocate_exact_size(Vec2::new(1.0, 32.0), Sense::hover());
+    // Pakai gradient vertikal supaya tidak terlihat sebagai garis kotak.
+    let mut m = egui::Mesh::default();
+    let tr = Color32::from_white_alpha(0);
+    let mid = Color32::from_white_alpha(28);
+    m.colored_vertex(r.left_top(), tr);
+    m.colored_vertex(r.right_top(), tr);
+    m.colored_vertex(r.right_center(), mid);
+    m.colored_vertex(r.left_center(), mid);
+    m.colored_vertex(r.right_bottom(), tr);
+    m.colored_vertex(r.left_bottom(), tr);
+    m.add_triangle(0, 1, 2); m.add_triangle(0, 2, 3);
+    m.add_triangle(3, 2, 4); m.add_triangle(3, 4, 5);
+    ui.painter().add(egui::Shape::mesh(m));
+    ui.add_space(6.0);
 }
 
 /// Studio's ribbon button: a 24-px icon over an 11-px label.
@@ -30,9 +42,11 @@ pub fn ribbon_button(ui: &mut egui::Ui, icon: &str, label: &str, active: bool, e
     let p = ui.painter();
     let icon_r = Rect::from_center_size(r.center() - Vec2::new(0.0, 8.0), Vec2::splat(24.0));
     if active {
-        p.rect_filled(icon_r.expand(5.0), 4.0, theme::ACTIVE_TAB.gamma_multiply(1.5));
+        // Active: glass highlight.
+        p.rect_filled(icon_r.expand(5.0), egui::CornerRadius::same(12), Color32::from_white_alpha(28));
+        p.rect_stroke(icon_r.expand(5.0), egui::CornerRadius::same(12), egui::Stroke::new(1.0, Color32::from_white_alpha(50)), egui::StrokeKind::Inside);
     } else if enabled && resp.hovered() {
-        p.rect_filled(r, 4.0, theme::HOVER_BG);
+        p.rect_filled(r, egui::CornerRadius::same(12), Color32::from_white_alpha(16));
     }
     let col = if !enabled {
         theme::TEXT_DIM.gamma_multiply(0.8)
@@ -70,7 +84,7 @@ fn top_icon(ui: &mut egui::Ui, icon: &str, color: Color32, enabled: bool) -> egu
     let sense = if enabled { Sense::click() } else { Sense::hover() };
     let (r, resp) = ui.allocate_exact_size(Vec2::new(28.0, 24.0), sense);
     if enabled && resp.hovered() {
-        ui.painter().rect_filled(r, 3.0, theme::HOVER_BG);
+        ui.painter().rect_filled(r, egui::CornerRadius::same(10), Color32::from_white_alpha(18));
     }
     let col = if enabled { color } else { color.gamma_multiply(0.35) };
     rustudio_engine::ti::paint(ui.painter(), r.shrink2(Vec2::new(6.0, 4.0)), icon, col);
