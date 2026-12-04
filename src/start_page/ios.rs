@@ -116,8 +116,9 @@ pub fn style(ui: &mut Ui) {
 
 /// Style ringan untuk panel editor: corner bulat, warna konsisten.
 /// Dipanggil per-panel, tidak mengganti style global.
-pub fn panel_style(ui: &mut egui::Context) {
-    let mut s = (*ui.style()).clone();
+pub fn panel_style(ctx: &mut egui::Context) {
+    let theme = ctx.theme();
+    let mut s = (*ctx.style_of(theme)).clone();
     for w in [&mut s.visuals.widgets.noninteractive, &mut s.visuals.widgets.inactive,
               &mut s.visuals.widgets.hovered, &mut s.visuals.widgets.active,
               &mut s.visuals.widgets.open] {
@@ -126,7 +127,7 @@ pub fn panel_style(ui: &mut egui::Context) {
     }
     s.visuals.window_corner_radius = radius(16.0);
     s.visuals.menu_corner_radius = radius(14.0);
-    ui.set_style(s);
+    ctx.set_style_of(theme, s);
 }
 
 /// Context menu iOS-style: glass, bulat, tanpa border kotak.
