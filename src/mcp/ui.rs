@@ -93,9 +93,21 @@ impl Editor {
         let galley = ui.painter().layout_no_wrap(label, font, theme::TEXT);
         let size = Vec2::new(galley.size().x + 26.0, 24.0);
         let (r, resp) = ui.allocate_exact_size(size, Sense::click());
-        let bg = if self.mcp.panel_open { theme::ACTIVE_TAB } else if resp.hovered() { theme::HOVER_BG } else { Color32::TRANSPARENT };
-        ui.painter().rect_filled(r, 4.0, bg);
-        ui.painter().rect_stroke(r, 4.0, egui::Stroke::new(1.0, theme::DIVIDER), egui::StrokeKind::Inside);
+        let hover_id_mcp = resp.id.with("hov_mcp");
+        let ctx_mcp = ui.ctx().clone();
+        let hov_target_mcp: f32 = if resp.hovered() { 1.0 } else { 0.0 };
+        let dt_mcp = ctx_mcp.input(|i| i.stable_dt).clamp(0.0, 0.05);
+        let hov_cur_mcp: f32 = ctx_mcp.data_mut(|d| *d.get_temp_mut_or_insert_with(hover_id_mcp, || 0.0f32));
+        let hov_next_mcp = hov_cur_mcp + (hov_target_mcp - hov_cur_mcp) * (1.0 - (-24.0 * dt_mcp).exp());
+        ctx_mcp.data_mut(|d| d.insert_temp(hover_id_mcp, hov_next_mcp));
+        if (hov_next_mcp - hov_target_mcp).abs() > 0.01 { ctx_mcp.request_repaint(); }
+
+        let is_open_mcp = self.mcp.panel_open;
+        let fill_a_mcp = if is_open_mcp { 55u8 } else { (hov_next_mcp * 18.0) as u8 };
+        let border_a_mcp = if is_open_mcp { 80u8 } else { (20.0 + hov_next_mcp * 30.0) as u8 };
+        ui.painter().rect_filled(r, egui::CornerRadius::same(theme::WIDGET_RADIUS), egui::Color32::from_rgba_unmultiplied(255, 255, 255, fill_a_mcp));
+        ui.painter().rect_filled(r, egui::CornerRadius::same(theme::WIDGET_RADIUS), egui::Color32::from_rgba_unmultiplied(18, 18, 24, if is_open_mcp { 120 } else { 80 }));
+        ui.painter().rect_stroke(r, egui::CornerRadius::same(theme::WIDGET_RADIUS), egui::Stroke::new(0.75, egui::Color32::from_white_alpha(border_a_mcp)), egui::StrokeKind::Inside);
         let dot = egui::pos2(r.min.x + 10.0, r.center().y);
         ui.painter().circle_filled(dot, 4.0, col);
         ui.painter().galley(egui::pos2(r.min.x + 18.0, r.center().y - galley.size().y / 2.0), galley, theme::TEXT);
