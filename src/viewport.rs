@@ -867,7 +867,7 @@ impl Editor {
         if is_touch && !driving {
             // Posisi stick: sudut kiri bawah viewport, clear dari toolbox panel.
             // Ambil rect kanan toolbox dari ui_rects jika ada, fallback ke kiri viewport + 8pt.
-            let toolbox_right = self.ed.ui_rects
+            let toolbox_right = self.ui_rects
                 .get("toolbox.panel")
                 .map(|r| r.max.x)
                 .unwrap_or(rect.min.x + 8.0);
