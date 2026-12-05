@@ -5831,7 +5831,7 @@ mod client_start_order_tests {
     fn left_alt_flips_a_phone_until_the_touch() {
         let mut game = pad_game(Some("iphone_14"));
         let ctx = egui::Context::default();
-        let mut keys = |game: &mut Game, modifiers: egui::Modifiers| {
+        let keys = |game: &mut Game, modifiers: egui::Modifiers| {
             ctx.begin_pass(egui::RawInput { events: vec![egui::Event::ModifiersChanged(modifiers)], focused: true, ..Default::default() });
             game.game_keys(&ctx, true);
             ctx.end_pass().textures_delta.clear();
