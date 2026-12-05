@@ -217,7 +217,7 @@ pub fn glass(p: &Painter, r: Rect, rad: f32, lift: f32) {
     // Base: abu-abu gelap dengan alpha cukup tinggi supaya warna hitam/abu masih terlihat.
     p.rect_filled(r, radius(rad), Color32::from_rgba_unmultiplied(28, 28, 36, 175));
     // Overlay putih tipis untuk efek glass (liquid glass lebih transparent dari biasa).
-    p.rect_filled(r, radius(rad), Color32::from_white_alpha((8 + (lift * 10.0) as u8)));
+    p.rect_filled(r, radius(rad), Color32::from_white_alpha(8 + (lift * 10.0) as u8));
 
     // Noise/texture halus dengan beberapa lapisan transparan.
     // Layer 1: bagian atas lebih terang (glass sheen dari atas).
