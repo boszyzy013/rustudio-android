@@ -865,12 +865,17 @@ impl Editor {
         // Hanya muncul di luar Play mode dan hanya saat layar sentuh aktif.
         let is_touch = ctx.input(|i| i.has_touch_screen());
         if is_touch && !driving {
-            // Kira-kira x kanan toolbox dari zone UI; fallback ke tepi kiri viewport.
-            // Lebar toolbox panel ~300pt; stick di x = 300 + margin dari kiri viewport.
-            let toolbox_right = rect.min.x + 310.0;
+            // Posisi stick: sudut kiri bawah viewport, clear dari toolbox panel.
+            // Ambil rect kanan toolbox dari ui_rects jika ada, fallback ke kiri viewport + 8pt.
+            let toolbox_right = self.ed.ui_rects
+                .get("toolbox.panel")
+                .map(|r| r.max.x)
+                .unwrap_or(rect.min.x + 8.0);
             let cam_delta = crate::analog::editor_analog(ui, rect, toolbox_right, driving);
             if cam_delta != Vec2::ZERO {
-                self.game.cam.pan(-cam_delta.x, cam_delta.y, &crate::studio_settings::camera_prefs());
+                // Pan: X = kanan/kiri, Y = atas/bawah. Tanda disesuaikan
+                // supaya geser knob kanan = kamera geser kanan (bukan terbalik).
+                self.game.cam.pan(cam_delta.x, -cam_delta.y, &crate::studio_settings::camera_prefs());
             }
         }
 
