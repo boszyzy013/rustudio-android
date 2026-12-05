@@ -634,20 +634,22 @@ impl Editor {
             });
         }
 
+        // Top bar: sedikit lebih tinggi, margin horizontal lebih lega.
         egui::Panel::top("start_top")
-            .exact_size(68.0)
-            // Sembunyikan separator line agar tidak ada garis --- di bawah top bar.
+            .exact_size(60.0)
             .show_separator_line(false)
-            .frame(egui::Frame::new().fill(egui::Color32::TRANSPARENT).inner_margin(egui::Margin { left: 24, right: 24, top: 14, bottom: 10 }))
+            .frame(egui::Frame::new().fill(egui::Color32::TRANSPARENT).inner_margin(egui::Margin { left: 20, right: 20, top: 10, bottom: 10 }))
             .show(ui, |ui| self.start_top(ui, &mut todo));
+        // Nav sidebar: sedikit lebih lebar supaya tombol tidak sempit.
         egui::Panel::left("start_nav")
-            .exact_size(254.0)
+            .exact_size(272.0)
             .resizable(false)
             .show_separator_line(false)
-            .frame(egui::Frame::new().fill(egui::Color32::TRANSPARENT).inner_margin(egui::Margin { left: 16, right: 4, top: 8, bottom: 16 }))
+            .frame(egui::Frame::new().fill(egui::Color32::TRANSPARENT).inner_margin(egui::Margin { left: 14, right: 6, top: 10, bottom: 14 }))
             .show(ui, |ui| self.start_nav(ui, &mut todo));
+        // Body: margin kanan lebih besar supaya konten tidak mepet tepi.
         egui::CentralPanel::default()
-            .frame(egui::Frame::new().fill(egui::Color32::TRANSPARENT).inner_margin(egui::Margin { left: 20, right: 28, top: 8, bottom: 8 }))
+            .frame(egui::Frame::new().fill(egui::Color32::TRANSPARENT).inner_margin(egui::Margin { left: 24, right: 32, top: 10, bottom: 8 }))
             .show(ui, |ui| self.start_body(ui, &mut todo));
 
         for d in todo {
@@ -740,54 +742,89 @@ impl Editor {
 
     fn start_top(&mut self, ui: &mut egui::Ui, todo: &mut Vec<Do>) {
         let full_w = ui.available_width();
-        ui.horizontal_centered(|ui| {
-            // Logo + nama app di kiri.
-            crate::icons::logo(ui, 28.0);
-            ui.add_space(6.0);
-            ui.label(RichText::new("rustudio").size(18.0).strong().color(ios::TEXT));
+        let ctx = ui.ctx().clone();
 
-            // Search di tengah — alokasikan lebar tetap supaya tidak ngaco.
-            let account_w = 110.0;
-            let logo_w = 110.0;
-            let search_w = (full_w - logo_w - account_w - 24.0).clamp(160.0, 400.0);
+        // Animasi fade-in top bar saat pertama kali muncul.
+        let top_in = ios::appear(&ctx, egui::Id::new("top_bar_in"), 0.0);
+
+        ui.horizontal_centered(|ui| {
+            // Logo + nama app di kiri — fade in sedikit lebih cepat.
+            let logo_in = top_in;
+            {
+                let mut p = ui.painter().clone();
+                p.multiply_opacity(logo_in.max(0.01));
+                crate::icons::logo(ui, 26.0);
+            }
+            ui.add_space(5.0);
+            ui.label(
+                RichText::new("rustudio")
+                    .size(17.0)
+                    .strong()
+                    .color(ios::TEXT.gamma_multiply(logo_in.max(0.01))),
+            );
+
+            // Search bar di tengah — sedikit lebih lebar dan tinggi.
+            let account_w = 118.0;
+            let logo_w = 108.0;
+            let search_w = (full_w - logo_w - account_w - 20.0).clamp(180.0, 480.0);
             let search_x_start = logo_w + (full_w - logo_w - account_w - search_w) / 2.0;
 
             ui.add_space((search_x_start - ui.min_rect().max.x).max(0.0));
-            let (r, _) = ui.allocate_exact_size(Vec2::new(search_w, 38.0), Sense::hover());
-            ios::glass(ui.painter(), r, 19.0, 0.0);
-            // Ikon kaca pembesar.
-            ui.painter().text(
-                egui::pos2(r.min.x + 16.0, r.center().y),
-                Align2::LEFT_CENTER,
-                "🔍",
-                FontId::proportional(13.5),
-                ios::TEXT_DIM,
-            );
+
+            // Fade search bar dengan delay kecil.
+            let search_in = ios::appear(&ctx, egui::Id::new("top_search_in"), 0.05);
+            let search_h = 36.0;
+            let (r, _) = ui.allocate_exact_size(Vec2::new(search_w, search_h), Sense::hover());
+
+            // Animasi: scale dari 0.95 → 1.0.
+            let scale = 0.95 + 0.05 * ios::ease_out(search_in);
+            let rr = Rect::from_center_size(r.center(), r.size() * scale);
+            {
+                let mut p = ui.painter().with_clip_rect(rr.expand(4.0));
+                p.multiply_opacity(search_in.max(0.01));
+                ios::glass(&p, rr, search_h / 2.0, 0.0);
+                // Ikon search.
+                p.text(
+                    egui::pos2(rr.min.x + 14.0, rr.center().y),
+                    Align2::LEFT_CENTER,
+                    "⌕",
+                    FontId::proportional(16.0),
+                    ios::TEXT_DIM,
+                );
+            }
             ui.put(
                 egui::Rect::from_min_max(
-                    egui::pos2(r.min.x + 30.0, r.min.y),
-                    egui::pos2(r.max.x - 8.0, r.max.y),
+                    egui::pos2(rr.min.x + 28.0, rr.min.y),
+                    egui::pos2(rr.max.x - 10.0, rr.max.y),
                 ),
                 egui::TextEdit::singleline(&mut self.start.search)
                     .hint_text("Search")
                     .frame(egui::Frame::NONE)
                     .vertical_align(egui::Align::Center)
                     .margin(egui::Margin::symmetric(4, 0))
-                    .desired_width(search_w - 44.0),
+                    .desired_width(search_w - 48.0),
             );
 
-            // Tombol akun di kanan.
+            // Tombol akun di kanan — fade in dengan delay.
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                let acct_in = ios::appear(&ctx, egui::Id::new("top_acct_in"), 0.10);
                 let label = if self.game.account.signed_in() {
                     self.game.account.status_short().trim_start_matches("Roblox: ").to_string()
                 } else {
                     "Sign in".to_string()
                 };
                 let w = ios::text_width(ui, &label, &egui::FontId::proportional(14.0)) + 36.0;
-                if ios::button(ui, &label, ios::Look::Glass, Vec2::new(w.max(84.0), 36.0), true)
-                    .on_hover_text("Roblox account")
-                    .clicked()
-                {
+                let btn = ios::button(ui, &label, ios::Look::Glass, Vec2::new(w.max(88.0), 34.0), true)
+                    .on_hover_text("Roblox account");
+                // Fade overlay di atas tombol akun.
+                if acct_in < 0.99 {
+                    ui.painter().rect_filled(
+                        btn.rect,
+                        egui::CornerRadius::same(17),
+                        Color32::from_black_alpha(((1.0 - acct_in) * 220.0) as u8),
+                    );
+                }
+                if btn.clicked() {
                     todo.push(Do::Account);
                 }
             });
@@ -803,24 +840,63 @@ impl Editor {
     }
 
     fn start_nav_inner(&mut self, ui: &mut egui::Ui, todo: &mut Vec<Do>) {
-        ui.spacing_mut().item_spacing.y = 4.0;
+        ui.spacing_mut().item_spacing.y = 5.0;
         let w = ui.available_width();
-        let big = |ui: &mut egui::Ui, text: &str, look: ios::Look| ios::button(ui, text, look, Vec2::new(w, 44.0), true);
-        if big(ui, "+  New Experience", ios::Look::Primary).on_hover_text(format!("A new Baseplate place ({})", crate::studio_ui::shortcut_label("Ctrl+N"))).clicked() {
-            todo.push(Do::Template(self.start.default_template()));
-        }
-        ui.add_space(6.0);
-        if big(ui, "Open from File…", ios::Look::Glass).on_hover_text(crate::studio_ui::shortcut_label("Ctrl+O")).clicked() {
-            todo.push(Do::OpenFile(None));
-        }
-        if big(ui, "Open Folder…", ios::Look::Glass)
-            .on_hover_text("A *.project.json folder (files are the truth)")
-            .clicked()
+        let ctx = ui.ctx().clone();
+
+        // Tombol utama: animasi slide dari kiri + fade.
+        let new_in  = ios::appear(&ctx, egui::Id::new("nav_new"),    0.00);
+        let file_in = ios::appear(&ctx, egui::Id::new("nav_file"),   0.06);
+        let fold_in = ios::appear(&ctx, egui::Id::new("nav_folder"), 0.11);
+
+        // Helper: render tombol dengan offset slide horizontal.
+        let slide_offset = |t: f32| (1.0 - ios::ease_out(t)) * -18.0;
+
         {
-            todo.push(Do::OpenFolder);
+            let off = slide_offset(new_in);
+            let rect = ui.allocate_space(Vec2::new(w, 46.0)).1;
+            let rect = rect.translate(Vec2::new(off, 0.0));
+            let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect));
+            let btn_w = w;
+            let resp = ios::button(&mut child, "+  New Experience", ios::Look::Primary, Vec2::new(btn_w, 46.0), true)
+                .on_hover_text(format!("A new Baseplate place ({})", crate::studio_ui::shortcut_label("Ctrl+N")));
+            // Fade overlay.
+            if new_in < 0.99 {
+                ui.painter().rect_filled(rect, egui::CornerRadius::same(23), Color32::from_black_alpha(((1.0 - new_in) * 200.0) as u8));
+            }
+            if resp.clicked() { todo.push(Do::Template(self.start.default_template())); }
         }
-        ui.add_space(14.0);
-        ui.label(RichText::new("JUMP TO").small().color(theme::TEXT_DIM));
+        ui.add_space(2.0);
+        {
+            let off = slide_offset(file_in);
+            let rect = ui.allocate_space(Vec2::new(w, 42.0)).1;
+            let rect = rect.translate(Vec2::new(off, 0.0));
+            let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect));
+            let resp = ios::button(&mut child, "Open from File…", ios::Look::Glass, Vec2::new(w, 42.0), true)
+                .on_hover_text(crate::studio_ui::shortcut_label("Ctrl+O"));
+            if file_in < 0.99 {
+                ui.painter().rect_filled(rect, egui::CornerRadius::same(21), Color32::from_black_alpha(((1.0 - file_in) * 200.0) as u8));
+            }
+            if resp.clicked() { todo.push(Do::OpenFile(None)); }
+        }
+        {
+            let off = slide_offset(fold_in);
+            let rect = ui.allocate_space(Vec2::new(w, 42.0)).1;
+            let rect = rect.translate(Vec2::new(off, 0.0));
+            let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect));
+            let resp = ios::button(&mut child, "Open Folder…", ios::Look::Glass, Vec2::new(w, 42.0), true)
+                .on_hover_text("A *.project.json folder (files are the truth)");
+            if fold_in < 0.99 {
+                ui.painter().rect_filled(rect, egui::CornerRadius::same(21), Color32::from_black_alpha(((1.0 - fold_in) * 200.0) as u8));
+            }
+            if resp.clicked() { todo.push(Do::OpenFolder); }
+        }
+
+        ui.add_space(16.0);
+        // "JUMP TO" label dengan fade.
+        let nav_in = ios::appear(&ctx, egui::Id::new("nav_jumpto"), 0.15);
+        let nav_col = theme::TEXT_DIM.gamma_multiply(nav_in.max(0.01));
+        ui.label(RichText::new("JUMP TO").small().color(nav_col));
         ui.add_space(4.0);
         let mut entries: Vec<(String, String, bool)> = vec![
             ("recent".into(), "Recent".into(), false),
@@ -848,7 +924,7 @@ impl Editor {
         }
         egui::ScrollArea::vertical().id_salt("start_nav_scroll").max_height(ui.available_height() - 24.0).show(ui, |ui| {
             let mut groups_said = false;
-            for (key, label, indent) in entries {
+            for (i, (key, label, indent)) in entries.into_iter().enumerate() {
                 if indent && !groups_said {
                     groups_said = true;
                     ui.add_space(2.0);
@@ -857,22 +933,29 @@ impl Editor {
                         ui.label(RichText::new("Groups").color(theme::TEXT));
                     });
                 }
+                // Stagger: tiap item muncul 40ms setelah item sebelumnya.
+                let item_in = ios::appear(&ctx, egui::Id::new(("nav_item", i)), 0.18 + i as f32 * 0.04);
+                let item_offset = (1.0 - ios::ease_out(item_in)) * -12.0;
+
                 let (r, resp) = ui.allocate_exact_size(Vec2::new(w, 36.0), Sense::click());
-                ios::row_hover(ui, &resp, r, 16.0);
-                let mut x = r.min.x + if indent { 28.0 } else { 16.0 };
+                // Geser sedikit ke kiri saat muncul.
+                let draw_r = r.translate(Vec2::new(item_offset, 0.0));
+                ios::row_hover(ui, &resp, draw_r, 16.0);
+                let mut x = draw_r.min.x + if indent { 28.0 } else { 16.0 };
                 if let Some(id) = group_id(&key) {
                     let side = 18.0;
-                    crate::group_icons::paint(ui, Rect::from_min_size(Pos2::new(x, r.center().y - side / 2.0), Vec2::splat(side)), id);
+                    crate::group_icons::paint(ui, Rect::from_min_size(Pos2::new(x, draw_r.center().y - side / 2.0), Vec2::splat(side)), id);
                     x += side + 8.0;
                 }
                 let font = egui::FontId::proportional(if indent { 13.0 } else { 14.0 });
-                let text = elide(ui.painter(), &label, &font, r.max.x - x - 6.0);
+                let text = elide(ui.painter(), &label, &font, draw_r.max.x - x - 6.0);
+                let item_col = if indent { theme::TEXT_DIM } else { theme::TEXT };
                 ui.painter().text(
-                    Pos2::new(x, r.center().y),
+                    Pos2::new(x, draw_r.center().y),
                     egui::Align2::LEFT_CENTER,
                     text,
                     font,
-                    if indent { theme::TEXT_DIM } else { theme::TEXT },
+                    item_col.gamma_multiply(item_in.max(0.01)),
                 );
                 if resp.clicked() {
                     todo.push(Do::Jump(key));
@@ -889,43 +972,76 @@ impl Editor {
     }
 
     fn start_body(&mut self, ui: &mut egui::Ui, todo: &mut Vec<Do>) {
-        // The open-by-ID row sits at the bottom, as in File > Open from Roblox.
+        // Open-by-ID row di bawah.
         egui::Panel::bottom("start_url")
-            .frame(egui::Frame::new().fill(egui::Color32::TRANSPARENT).inner_margin(egui::Margin { left: 0, right: 0, top: 10, bottom: 8 }))
+            .frame(egui::Frame::new().fill(egui::Color32::TRANSPARENT).inner_margin(egui::Margin { left: 0, right: 0, top: 8, bottom: 10 }))
             .show_separator_line(false)
             .show(ui, |ui| self.start_url_row(ui, todo));
 
-        let title_in = ios::appear(ui.ctx(), egui::Id::new("home_title"), 0.0);
-        // Fade-in + geser naik dari bawah (iOS-style).
-        let title_offset = (1.0 - title_in) * 12.0;
-        ui.add_space(title_offset.max(0.0));
+        let ctx = ui.ctx().clone();
+
+        // Title "Home" — fade + slide dari atas (lebih iOS-like).
+        let title_in = ios::appear(&ctx, egui::Id::new("home_title"), 0.0);
+        let title_offset = (1.0 - ios::ease_out(title_in)) * -16.0; // slide dari atas
+        ui.add_space(2.0 + title_offset.max(0.0));
+
         ui.horizontal(|ui| {
-            ui.label(
-                RichText::new("Home")
-                    .size(34.0)
-                    .strong()
-                    .color(ios::TEXT.gamma_multiply(title_in.max(0.01))),
-            );
+            // "Home" title dengan animasi fade.
+            let col = ios::TEXT.gamma_multiply(title_in.max(0.01));
+            ui.label(RichText::new("Home").size(32.0).strong().color(col));
+
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                // Spinner dan loading label.
+                // Tombol Refresh dengan delay animasi kecil.
+                let btn_in = ios::appear(&ctx, egui::Id::new("home_refresh_btn"), 0.08);
+                let btn_p = ui.painter_at(ui.available_rect_before_wrap());
+                let _ = btn_p; // painter untuk opacity — egui tidak punya set_opacity per widget
+                let enabled = !self.start.busy();
+                let btn = ios::button(ui, "Refresh", ios::Look::Glass, Vec2::new(92.0, 34.0), enabled);
+                // Terapkan fade manual dengan overlay transparan di atas tombol.
+                if btn_in < 0.99 {
+                    ui.painter().rect_filled(
+                        btn.rect,
+                        egui::CornerRadius::same(17),
+                        Color32::from_black_alpha(((1.0 - btn_in) * 220.0) as u8),
+                    );
+                }
+                if btn.clicked() {
+                    todo.push(Do::Refresh);
+                }
+                // Loading indicator — lebih compact, animasi spin.
                 if self.start.busy() || self.cloud.busy() {
                     if self.cloud.busy() {
                         ui.label(RichText::new("Opening…").small().color(theme::TEXT_DIM));
                     }
                     ui.spinner();
                 }
-                if ios::button(ui, "Refresh", ios::Look::Glass, Vec2::new(96.0, 36.0), !self.start.busy()).clicked() {
-                    todo.push(Do::Refresh);
-                }
             });
         });
+
+        // Error banner dengan animasi slide-in dari atas.
         if let Some(e) = self.cloud.open_error.clone().or(self.start.url_error.clone()) {
-            ui.label(RichText::new(e).color(theme::WARN));
+            let err_in = ios::appear(&ctx, egui::Id::new("home_err"), 0.0);
+            let err_offset = (1.0 - err_in) * -10.0;
+            if err_offset > -9.9 {
+                ui.add_space(err_offset.max(0.0));
+            }
+            ui.horizontal(|ui| {
+                ui.add_space(4.0);
+                ui.label(
+                    RichText::new(format!("⚠  {e}"))
+                        .color(theme::WARN)
+                        .size(13.0),
+                );
+            });
         }
+
         ui.add_space(10.0);
+
+        // Scroll area konten utama — smooth scroll.
         egui::ScrollArea::vertical()
             .id_salt("start_scroll")
             .auto_shrink([false, false])
+            .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::VisibleWhenNeeded)
             .show(ui, |ui| self.start_home(ui, todo));
     }
 
