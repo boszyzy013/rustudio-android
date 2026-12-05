@@ -82,12 +82,14 @@ pub fn editor_analog(
 
     if resp.drag_started() {
         state.active = true;
+        // Reset knob ke tengah saat baru ditekan.
+        state.knob = Vec2::ZERO;
     }
-    if resp.drag_stopped() || !resp.dragged() {
+    if resp.drag_stopped() {
         state.active = false;
     }
 
-    if state.active {
+    if state.active && resp.dragged() {
         if let Some(pos) = resp.interact_pointer_pos() {
             let raw = pos - center;
             // Batasi knob dalam MAX_D.
@@ -98,7 +100,7 @@ pub fn editor_analog(
             };
             state.knob = clamped;
         }
-    } else {
+    } else if !state.active {
         // Ease balik ke tengah dengan spring yang lebih smooth.
         let ease_rate = if state.knob.length() > 2.0 { 22.0 } else { 30.0 };
         state.knob = lerp2(state.knob, Vec2::ZERO, 1.0 - (-ease_rate * dt).exp());
