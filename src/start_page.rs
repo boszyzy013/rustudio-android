@@ -765,13 +765,14 @@ impl Editor {
             );
             ui.put(
                 egui::Rect::from_min_max(
-                    egui::pos2(r.min.x + 30.0, r.min.y + 2.0),
-                    egui::pos2(r.max.x - 8.0, r.max.y - 2.0),
+                    egui::pos2(r.min.x + 30.0, r.min.y),
+                    egui::pos2(r.max.x - 8.0, r.max.y),
                 ),
                 egui::TextEdit::singleline(&mut self.start.search)
                     .hint_text("Search")
                     .frame(egui::Frame::NONE)
-                    .margin(egui::Margin::symmetric(4, 8))
+                    .vertical_align(egui::Align::Center)
+                    .margin(egui::Margin::symmetric(4, 0))
                     .desired_width(search_w - 44.0),
             );
 
