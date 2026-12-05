@@ -3432,8 +3432,8 @@ fn local_bindings_at(
     let mut names: Vec<RawBinding> = Vec::new();
     let mut expect_name = false;
     let mut for_vars: Vec<RawBinding> = Vec::new();
-    /// None = not in a for header; Some(false) = headers still collecting the
-    /// loop variables; Some(true) = variables collected, awaiting `do`.
+    // None = not in a for header; Some(false) = headers still collecting the
+    // loop variables; Some(true) = variables collected, awaiting `do`.
     let mut in_for_header: Option<bool> = None;
 
     while let Some(token) = next_token(source, &mut cursor, &mut line) {
