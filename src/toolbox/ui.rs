@@ -228,6 +228,8 @@ impl Editor {
     /// The Toolbox panel.
     pub fn toolbox_ui(&mut self, ui: &mut egui::Ui) {
         let t0 = std::time::Instant::now();
+        // Track rect panel toolbox supaya analog stick tahu posisi kanannya.
+        self.ui_rects.insert("toolbox.panel", ui.max_rect());
         let mut cmds: Vec<Cmd> = Vec::new();
         self.toolbox.ui.drawn_seq = self.toolbox.ui.action_seq;
         self.toolbox.ui.layout.width = ui.available_width();
