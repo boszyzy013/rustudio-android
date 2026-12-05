@@ -216,8 +216,10 @@ impl Editor {
             }
 
             // The tabs, centred like Studio's.
+            // RibbonTab::ALL has 6 entries; offset = tab_w * count / 2.
             let tab_w = 80.0;
-            let x0 = full.center().x - tab_w * 7.0 / 2.0;
+            let tab_count = crate::studio_ui::RibbonTab::ALL.len() as f32;
+            let x0 = full.center().x - tab_w * tab_count / 2.0;
             let y = ui.min_rect().min.y;
             let ctx2 = ui.ctx().clone();
             for (i, t) in RibbonTab::ALL.into_iter().enumerate() {
@@ -257,7 +259,7 @@ impl Editor {
                     self.ui.tab = t;
                 }
             }
-            let plus = Rect::from_min_size(egui::pos2(x0 + 6.0 * tab_w + 26.0, y), egui::vec2(24.0, 24.0));
+            let plus = Rect::from_min_size(egui::pos2(x0 + tab_count * tab_w + 4.0, y), egui::vec2(24.0, 24.0));
             let font = egui::FontId::proportional(15.0);
             ui.painter().text(plus.center(), egui::Align2::CENTER_CENTER, "+", font, theme::TEXT_DIM);
             ui.interact(plus, egui::Id::new("ribbon_tab_add"), Sense::hover())
